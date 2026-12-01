@@ -43,6 +43,36 @@ class PeriodTotals {
       incomeMinor == 0 ? null : netMinor / incomeMinor * 100;
 }
 
+/// Expenses of one range split by the budget they are counted against.
+///
+/// Every expense is in exactly one part, so the parts add up to the range's
+/// expense total and nothing is counted twice.
+class BudgetAllocationTotals {
+  const BudgetAllocationTotals({
+    this.weeklyMinor = 0,
+    this.monthlyMinor = 0,
+    this.unallocatedMinor = 0,
+  });
+
+  /// Allocated to the weekly budget.
+  final int weeklyMinor;
+
+  /// Allocated to the monthly budget.
+  final int monthlyMinor;
+
+  /// Recorded before budget allocation existed (counted by both budgets).
+  final int unallocatedMinor;
+
+  int get totalMinor => weeklyMinor + monthlyMinor + unallocatedMinor;
+
+  BudgetAllocationTotals operator +(BudgetAllocationTotals other) =>
+      BudgetAllocationTotals(
+        weeklyMinor: weeklyMinor + other.weeklyMinor,
+        monthlyMinor: monthlyMinor + other.monthlyMinor,
+        unallocatedMinor: unallocatedMinor + other.unallocatedMinor,
+      );
+}
+
 /// Total for a single day (used in charts).
 class DailyTotal {
   const DailyTotal({required this.day, required this.totalMinor});

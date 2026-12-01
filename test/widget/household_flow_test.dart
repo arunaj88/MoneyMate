@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/transaction_model.dart';
 
 import '../helpers/app_harness.dart';
@@ -86,11 +87,19 @@ void main() {
     expect(find.text('Visible to everyone in Khan family'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('amountField')), '45');
     await tester.tap(find.text('Groceries'));
+    await tester.ensureVisible(find.text('Monthly Budget'));
+    await tester.tap(find.text('Monthly Budget'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Counts toward the household monthly budget only'),
+      findsOneWidget,
+    );
     await tester.ensureVisible(find.byKey(const Key('saveTransactionButton')));
     await tester.tap(find.byKey(const Key('saveTransactionButton')));
     await tester.pumpAndSettle();
 
     final saved = harness.transactions.items.firstWhere((t) => t.id != 'p');
+    expect(saved.budgetPeriod, BudgetPeriod.monthly);
     expect(saved.scope, TransactionScope.shared);
     expect(saved.householdId, 'house-1');
     expect(saved.createdBy, testUser.uid);

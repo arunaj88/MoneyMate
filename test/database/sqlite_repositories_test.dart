@@ -182,6 +182,87 @@ void main() {
       expect(totals[3].expenseMinor, 3000);
     });
 
+    test('budget totals follow each expense allocation', () async {
+      final day = DateTime(2026, 11, 24, 12);
+      final week = PeriodUtils.weekRange(day);
+      final month = PeriodUtils.monthRange(day);
+      await transactions.insert(
+        tx(
+          id: 'w',
+          amountMinor: 100,
+          date: day,
+          budgetPeriod: BudgetPeriod.weekly,
+        ),
+      );
+      await transactions.insert(
+        tx(
+          id: 'm',
+          amountMinor: 200,
+          date: day,
+          budgetPeriod: BudgetPeriod.monthly,
+        ),
+      );
+      await transactions.insert(
+        tx(
+          id: 'hw',
+          amountMinor: 400,
+          date: day,
+          householdId: 'house-1',
+          budgetPeriod: BudgetPeriod.weekly,
+        ),
+      );
+      expect(
+        (await transactions.getById('w'))!.budgetPeriod,
+        BudgetPeriod.weekly,
+      );
+
+      // The seeded "lunch" (4550, unallocated) counts toward both budgets.
+      final weekly = await transactions.totalsForRanges([
+        week,
+      ], countedToward: BudgetPeriod.weekly);
+      final monthly = await transactions.totalsForRanges([
+        month,
+      ], countedToward: BudgetPeriod.monthly);
+      final all = await transactions.totalsForRanges([week]);
+      expect(weekly.single.expenseMinor, 4550 + 100);
+      expect(monthly.single.expenseMinor, 24550 + 200);
+      expect(all.single.expenseMinor, 4550 + 100 + 200);
+      // Income is unaffected by the budget filter.
+      expect(monthly.single.incomeMinor, 1000000);
+
+      expect(
+        await transactions.sumAmount(
+          type: TransactionType.expense,
+          range: week,
+          countedToward: BudgetPeriod.monthly,
+        ),
+        4550 + 200,
+      );
+      // Household spending is separate.
+      final household = await transactions.totalsForRanges(
+        [week],
+        scope: const ScopeFilter.shared('house-1'),
+        countedToward: BudgetPeriod.weekly,
+      );
+      expect(household.single.expenseMinor, 400);
+
+      final split = await transactions.allocationTotals(range: week);
+      expect(split.weeklyMinor, 100);
+      expect(split.monthlyMinor, 200);
+      expect(split.unallocatedMinor, 4550);
+      expect(split.totalMinor, all.single.expenseMinor);
+
+      // Changing the allocation moves the amount; nothing is duplicated.
+      final w = (await transactions.getById('w'))!;
+      await transactions.update(
+        w.copyWith(budgetPeriod: () => BudgetPeriod.monthly),
+      );
+      final moved = await transactions.allocationTotals(range: week);
+      expect(moved.weeklyMinor, 0);
+      expect(moved.monthlyMinor, 300);
+      expect(moved.totalMinor, all.single.expenseMinor);
+    });
+
     test('daily totals cover every day', () async {
       final days = await transactions.dailyTotals(
         type: TransactionType.expense,

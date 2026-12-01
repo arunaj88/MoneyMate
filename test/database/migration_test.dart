@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_mate/core/constants/app_constants.dart';
 import 'package:money_mate/core/database/app_database.dart';
+import 'package:money_mate/core/utils/date_range.dart';
 import 'package:money_mate/repositories/budget_repository.dart';
 import 'package:money_mate/repositories/category_repository.dart';
 import 'package:money_mate/repositories/sync_repository.dart';
@@ -225,6 +226,73 @@ void main() {
       // The personal feed is read once more so archived totals are complete.
       expect(await store.getSetting(SyncKeys.pullCursorMicros), isNull);
       expect(await v3.db.query(Tables.archivedTotals), isEmpty);
+    },
+  );
+
+  test(
+    'v8 → v9 keeps existing expenses unallocated and their totals',
+    () async {
+      final factory = databaseFactoryFfiNoIsolate;
+      final v8 = await AppDatabase.openAtPath(factory, path, version: 8);
+      final day = DateTime(2026, 11, 24, 12);
+      for (final t in [
+        tx(id: 'p', amountMinor: 1000, date: day),
+        tx(id: 'h', amountMinor: 700, date: day, householdId: 'house-1'),
+      ]) {
+        // The v8 schema has no budget_period column.
+        await v8.db.insert(
+          Tables.transactions,
+          t.toMap()..remove('budget_period'),
+        );
+      }
+      final week = PeriodUtils.weekRange(day);
+      final repo8 = SqliteTransactionRepository(v8);
+      final weekBefore = (await repo8.totalsForRanges([week])).single;
+      await v8.close();
+
+      final v9 = await AppDatabase.openAtPath(factory, path);
+      addTearDown(v9.close);
+      expect(await v9.db.getVersion(), AppConstants.databaseVersion);
+      final repo = SqliteTransactionRepository(v9);
+      final p = (await repo.getById('p'))!;
+      expect(p.budgetPeriod, isNull);
+      expect(p.countsToward(BudgetPeriod.weekly), isTrue);
+      expect(p.countsToward(BudgetPeriod.monthly), isTrue);
+
+      // Totals are exactly what they were before the upgrade.
+      expect(
+        (await repo.totalsForRanges([week])).single.expenseMinor,
+        weekBefore.expenseMinor,
+      );
+      for (final period in BudgetPeriod.values) {
+        expect(
+          (await repo.totalsForRanges([
+            week,
+          ], countedToward: period)).single.expenseMinor,
+          1000,
+        );
+      }
+
+      // New rows store an allocation; the column only takes known values.
+      await repo.insert(
+        tx(
+          id: 'n',
+          amountMinor: 50,
+          date: day,
+          budgetPeriod: BudgetPeriod.monthly,
+        ),
+      );
+      expect((await repo.getById('n'))!.budgetPeriod, BudgetPeriod.monthly);
+      await expectLater(
+        v9.db.update(Tables.transactions, {
+          'budget_period': 'daily',
+        }, where: "id = 'n'"),
+        throwsA(isA<DatabaseException>()),
+      );
+      final ruleColumns = await v9.db.rawQuery(
+        'PRAGMA table_info(${Tables.recurringRules})',
+      );
+      expect(ruleColumns.map((c) => c['name']), contains('budget_period'));
     },
   );
 }

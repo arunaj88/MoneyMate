@@ -15,6 +15,10 @@ class Tables {
   static const String categories = 'categories';
   static const String budgets = 'budgets';
   static const String categoryBudgets = 'category_budgets';
+
+  /// Per-scope budget settings (`household_id` '' = personal), such as the
+  /// day of the month on which the monthly budget starts.
+  static const String budgetSettings = 'budget_settings';
   static const String appSettings = 'app_settings';
 
   /// Local transaction deletions waiting to be marked as deleted in the
@@ -224,7 +228,45 @@ class AppDatabase {
     6: _migrateToV6,
     7: _migrateToV7,
     8: _migrateToV8,
+    9: _migrateToV9,
+    10: _migrateToV10,
   };
+
+  /// v10: the day of the month each scope's monthly budget starts on.
+  ///
+  /// One row per scope (personal = ''); a scope without a row uses the
+  /// calendar month (day 1), as every monthly budget did before v10. Adds a
+  /// table only, so no existing row or total changes.
+  static Future<void> _migrateToV10(Database db) async {
+    await db.execute('''
+      CREATE TABLE ${Tables.budgetSettings} (
+        household_id TEXT PRIMARY KEY,
+        monthly_start_day INTEGER NOT NULL
+          CHECK (monthly_start_day BETWEEN 1 AND 31),
+        updated_at INTEGER NOT NULL,
+        updated_by TEXT,
+        sync_status TEXT NOT NULL DEFAULT 'pending'
+      )
+    ''');
+  }
+
+  /// v9: the budget (weekly or monthly) each expense is counted against.
+  ///
+  /// Existing rows keep NULL ("unallocated"): nothing is guessed for them.
+  /// Unallocated expenses count toward both the weekly and the monthly
+  /// budget, exactly as every expense did before v9, so historical budget
+  /// figures and all totals stay the same. Recurring rules store the
+  /// allocation their future occurrences get.
+  static Future<void> _migrateToV9(Database db) async {
+    final batch = db.batch();
+    for (final table in [Tables.transactions, Tables.recurringRules]) {
+      batch.execute(
+        'ALTER TABLE $table ADD COLUMN budget_period TEXT '
+        "CHECK (budget_period IS NULL OR budget_period IN ('weekly', 'monthly'))",
+      );
+    }
+    await batch.commit(noResult: true);
+  }
 
   /// v8: extra repayments reduce the capital and revise the EMI.
   ///

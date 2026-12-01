@@ -283,9 +283,12 @@ void main() {
       () async {
         final factory = databaseFactoryFfiNoIsolate;
         final v4 = await AppDatabase.openAtPath(factory, path, version: 4);
-        await SqliteTransactionRepository(
-          v4,
-        ).insert(tx(id: 'a', amountMinor: 100, date: _t0));
+        // Raw insert: the v4 schema has no budget_period column (v9).
+        await v4.db.insert(Tables.transactions, {
+          ...tx(id: 'a', amountMinor: 100, date: _t0).toMap()
+            ..remove('budget_period'),
+          'sync_status': 'pending',
+        });
         await v4.close();
 
         final v5 = await AppDatabase.openAtPath(factory, path);

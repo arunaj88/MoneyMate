@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:money_mate/core/theme/app_theme.dart';
 import 'package:money_mate/core/utils/money.dart';
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/category_model.dart';
 import 'package:money_mate/models/recurring_model.dart';
 import 'package:money_mate/models/scope_models.dart';
@@ -46,11 +47,20 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
   late PaymentMethod _paymentMethod;
   late TransactionScope _scope;
 
+  /// Budget an expense is counted against. Never preselected for a new
+  /// expense: the user must choose.
+  BudgetPeriod? _budgetPeriod;
+
   /// How a new transaction repeats; null = it does not.
   RecurrenceFrequency? _repeat;
   bool _saving = false;
 
   bool get _isEditing => widget.transaction != null;
+
+  /// Editing an expense recorded before budget allocation existed: it may
+  /// stay unallocated (counted by both budgets, as before) or be allocated.
+  bool get _editingUnallocated =>
+      widget.transaction?.isUnallocatedExpense ?? false;
 
   @override
   void initState() {
@@ -64,6 +74,7 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
     _categoryId = t?.categoryId;
     _date = t?.date ?? DateTime.now();
     _paymentMethod = t?.paymentMethod ?? PaymentMethod.cash;
+    _budgetPeriod = t?.budgetPeriod;
     // New transactions follow the current view: shared when the user is
     // looking at shared data, otherwise personal.
     final view = context.read<TransactionScopeProvider>();
@@ -186,6 +197,8 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
           date: _date,
           note: _noteController.text,
           paymentMethod: _paymentMethod,
+          budgetPeriod: () =>
+              _type == TransactionType.expense ? _budgetPeriod : null,
           // Records from before accounts existed get their author now.
           createdBy: original.createdBy ?? user?.uid,
           createdByName: original.createdByName ?? user?.name,
@@ -212,6 +225,7 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
           householdId: scope.householdId,
           createdBy: user?.uid,
           createdByName: user?.name,
+          budgetPeriod: _budgetPeriod,
         );
         // A start date in the past also adds the repeats since then.
         if (added > 1) {
@@ -231,6 +245,7 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
           householdId: scope.householdId,
           createdBy: user?.uid,
           createdByName: user?.name,
+          budgetPeriod: _budgetPeriod,
         );
       }
       navigator.pop();
@@ -423,6 +438,17 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
                     ],
                   ),
                 ),
+                if (_type == TransactionType.expense) ...[
+                  const SizedBox(height: Spacing.xl),
+                  _BudgetPeriodField(
+                    key: const ValueKey('budgetPeriodField'),
+                    selected: _budgetPeriod,
+                    scope: _scope,
+                    allowUnallocated: _editingUnallocated,
+                    onChanged: (period) =>
+                        setState(() => _budgetPeriod = period),
+                  ),
+                ],
                 const SizedBox(height: Spacing.xl),
                 _FieldTile(
                   icon: Icons.calendar_today_rounded,
@@ -506,6 +532,100 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
       case PaymentMethod.other:
         return Icons.more_horiz_rounded;
     }
+  }
+}
+
+/// Mandatory choice of the budget an expense is counted against.
+///
+/// Nothing is preselected for a new expense. An expense recorded before
+/// budget allocation existed may be saved unallocated ([allowUnallocated]).
+class _BudgetPeriodField extends StatelessWidget {
+  const _BudgetPeriodField({
+    super.key,
+    required this.selected,
+    required this.scope,
+    required this.allowUnallocated,
+    required this.onChanged,
+  });
+
+  final BudgetPeriod? selected;
+  final TransactionScope scope;
+  final bool allowUnallocated;
+  final ValueChanged<BudgetPeriod> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final owner = scope == TransactionScope.shared ? 'household' : 'personal';
+    final period = selected;
+    final hint = period != null
+        ? 'Counts toward the $owner ${period.label.toLowerCase()} budget only'
+        : allowUnallocated
+        ? 'Added before budget allocation, so it counts toward both '
+              '$owner budgets. Choose one to allocate it.'
+        : null;
+    return FormField<BudgetPeriod>(
+      initialValue: selected,
+      // A choice made after a failed save clears the error at once.
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      validator: (value) => (value ?? selected) == null && !allowUnallocated
+          ? 'Please choose the weekly or monthly budget'
+          : null,
+      builder: (field) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Which budget should this transaction be counted against?',
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: Spacing.sm),
+          SegmentedButton<BudgetPeriod>(
+            key: const Key('transactionBudgetSelector'),
+            emptySelectionAllowed: true,
+            segments: const [
+              ButtonSegment(
+                value: BudgetPeriod.weekly,
+                label: Text('Weekly Budget'),
+                icon: Icon(Icons.view_week_outlined),
+              ),
+              ButtonSegment(
+                value: BudgetPeriod.monthly,
+                label: Text('Monthly Budget'),
+                icon: Icon(Icons.calendar_month_outlined),
+              ),
+            ],
+            selected: {?period},
+            onSelectionChanged: (s) {
+              // Tapping the selected segment keeps it: a choice can be
+              // changed, not cleared.
+              if (s.isEmpty) return;
+              onChanged(s.first);
+              field.didChange(s.first);
+            },
+          ),
+          if (field.hasError)
+            Padding(
+              padding: const EdgeInsets.only(top: Spacing.sm),
+              child: Text(
+                field.errorText!,
+                key: const Key('budgetPeriodError'),
+                style: TextStyle(color: theme.colorScheme.error, fontSize: 12),
+              ),
+            )
+          else if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Spacing.sm),
+              child: Text(
+                hint,
+                key: const Key('budgetPeriodHint'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 

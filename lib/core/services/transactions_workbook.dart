@@ -19,6 +19,7 @@ class ExportTransaction {
     required this.note,
     required this.isShared,
     this.addedBy,
+    this.budget = '',
   });
 
   factory ExportTransaction.from(TransactionModel t, {String? categoryName}) {
@@ -31,7 +32,15 @@ class ExportTransaction {
       note: t.note,
       isShared: t.isShared,
       addedBy: t.isShared ? t.createdByName : null,
+      budget: budgetLabel(t),
     );
+  }
+
+  /// The budget column: which budget an expense counts toward. Income has
+  /// none; expenses from before allocation existed count toward both.
+  static String budgetLabel(TransactionModel t) {
+    if (!t.isExpense) return '';
+    return t.budgetPeriod?.label ?? 'Weekly & monthly';
   }
 
   final DateTime date;
@@ -44,6 +53,10 @@ class ExportTransaction {
   final String note;
   final bool isShared;
   final String? addedBy;
+
+  /// "Weekly", "Monthly", "Weekly & monthly" (unallocated) or empty
+  /// (income).
+  final String budget;
 
   bool get isIncome => type == TransactionType.income;
 
@@ -165,6 +178,7 @@ class TransactionsWorkbook {
       'Category',
       'Description',
       'Payment method',
+      'Budget',
       if (showAddedBy) 'Added by',
       'Amount (${styles.currency})',
     ];
@@ -260,6 +274,7 @@ class TransactionsWorkbook {
           XlsxCell.text(t.category, base),
           XlsxCell.text(t.note, base),
           XlsxCell.text(t.paymentMethod, base),
+          XlsxCell.text(t.budget, base),
           if (showAddedBy) XlsxCell.text(t.addedBy ?? '', base),
           XlsxCell.number(
             Money.toInputString(t.signedMinor),
@@ -292,6 +307,7 @@ class TransactionsWorkbook {
       fit(rows.map((t) => t.category), 16, 30),
       fit(rows.map((t) => t.note), 24, 50),
       16.0,
+      fit(rows.map((t) => t.budget), 10, 20),
       if (showAddedBy) fit(rows.map((t) => t.addedBy ?? ''), 14, 26),
       18.0,
     ];

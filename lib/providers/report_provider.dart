@@ -6,10 +6,13 @@ import 'package:money_mate/core/services/cloud_transaction_store.dart';
 import 'package:money_mate/core/services/historical_totals.dart';
 import 'package:money_mate/core/services/transaction_calculator.dart';
 import 'package:money_mate/core/utils/date_range.dart';
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/category_model.dart';
+import 'package:money_mate/models/scope_models.dart';
 import 'package:money_mate/models/report_models.dart';
 import 'package:money_mate/models/transaction_model.dart';
 import 'package:money_mate/repositories/transaction_repository.dart';
+import 'package:money_mate/providers/budget_provider.dart';
 import 'package:money_mate/providers/category_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
 import 'package:money_mate/providers/transaction_provider.dart';
@@ -18,6 +21,10 @@ import 'package:money_mate/providers/transaction_provider.dart';
 enum ReportRangePreset {
   thisWeek('This week'),
   thisMonth('This month'),
+
+  /// The current monthly budget period of the report's scope (personal or
+  /// household), which starts on that budget's own start day.
+  budgetMonth('Budget month'),
   lastMonth('Last month'),
   last3Months('Last 3 months'),
   last6Months('Last 6 months'),
@@ -39,9 +46,21 @@ class ReportData {
     required this.categoryShares,
     required this.currentMonth,
     required this.previousMonth,
+    this.allocation = const BudgetAllocationTotals(),
+    this.scope = const ScopeFilter.personal(),
+    this.budgetMonthStartDay,
   });
 
+  /// Set when the range is the current monthly budget period: the day of
+  /// the month that budget starts on.
+  final int? budgetMonthStartDay;
+
+  bool get isBudgetMonth => budgetMonthStartDay != null;
+
   final DateRange range;
+
+  /// Personal or household records the report was built from.
+  final ScopeFilter scope;
 
   /// Income / expense totals for the selected range.
   final PeriodTotals totals;
@@ -57,6 +76,10 @@ class ReportData {
   /// Month containing the end of the range, and the month before it.
   final PeriodTotals currentMonth;
   final PeriodTotals previousMonth;
+
+  /// The range's expenses split by the budget each is counted against
+  /// (each expense in exactly one part).
+  final BudgetAllocationTotals allocation;
 
   int get savingsMinor => totals.netMinor;
   List<CategoryShare> get topCategories => categoryShares.take(5).toList();
@@ -106,12 +129,18 @@ class ReportProvider extends ChangeNotifier {
   ReportRangePreset _preset = ReportRangePreset.thisMonth;
   late DateRange _range;
   ReportData? _data;
+
+  /// Cloud-only transactions included in [_data] (older than the local
+  /// retention window), kept so category drill-downs match the totals.
+  List<TransactionModel> _older = const [];
+  Set<String> _olderIds = const {};
   bool _isLoading = false;
   String? _error;
   int _loadToken = 0;
   Object? _dependencyKey;
 
   int _firstDayOfWeek = DateTime.monday;
+  int _monthlyStartDay = BudgetCycle.defaultStartDay;
   Map<String, CategoryModel> _categories = const {};
 
   ReportRangePreset get preset => _preset;
@@ -131,14 +160,25 @@ class ReportProvider extends ChangeNotifier {
   void updateDependencies(
     SettingsProvider settings,
     CategoryProvider categories,
-    TransactionProvider transactions,
-  ) {
+    TransactionProvider transactions, [
+    BudgetProvider? budgets,
+  ]) {
     final firstDayChanged = settings.firstDayOfWeek != _firstDayOfWeek;
     _firstDayOfWeek = settings.firstDayOfWeek;
     _categories = categories.byId;
     _scope = transactions.scopeFilter;
     _dataVersion = transactions.dataVersion;
-    if (firstDayChanged && _preset == ReportRangePreset.thisWeek) {
+    final household = _scope.householdId;
+    final startDay =
+        budgets?.monthlyStartDayFor(
+          !_scope.includePersonal && household != null
+              ? DataScope.household(household)
+              : const DataScope.personal(),
+        ) ??
+        BudgetCycle.defaultStartDay;
+    _monthlyStartDay = startDay;
+    if ((firstDayChanged && _preset == ReportRangePreset.thisWeek) ||
+        _preset == ReportRangePreset.budgetMonth) {
       _range = _rangeForPreset(_preset);
     }
     final key = (
@@ -146,6 +186,7 @@ class ReportProvider extends ChangeNotifier {
       categories.version,
       settings.firstDayOfWeek,
       _scope,
+      _preset == ReportRangePreset.budgetMonth ? _monthlyStartDay : null,
     );
     if (key == _dependencyKey) return;
     _dependencyKey = key;
@@ -161,6 +202,8 @@ class ReportProvider extends ChangeNotifier {
         return PeriodUtils.weekRange(now, firstWeekday: _firstDayOfWeek);
       case ReportRangePreset.thisMonth:
         return PeriodUtils.monthRange(now);
+      case ReportRangePreset.budgetMonth:
+        return PeriodUtils.monthlyCycleRange(now, startDay: _monthlyStartDay);
       case ReportRangePreset.lastMonth:
         return PeriodUtils.monthRange(DateTime(now.year, now.month - 1));
       case ReportRangePreset.last3Months:
@@ -220,6 +263,7 @@ class ReportProvider extends ChangeNotifier {
           range: range,
           scope: scope,
         ),
+        _repository.allocationTotals(range: range, scope: scope),
       ]);
       final earliest = [
         range.start,
@@ -229,6 +273,8 @@ class ReportProvider extends ChangeNotifier {
       final older = await _olderTransactions(scope, earliest);
       if (token != _loadToken) return;
 
+      _older = older;
+      _olderIds = {for (final t in older) t.id};
       final monthlyTotals = HistoricalTotals.addToPeriods(
         results[3] as List<PeriodTotals>,
         older,
@@ -261,6 +307,13 @@ class ReportProvider extends ChangeNotifier {
         ),
         currentMonth: monthlyTotals[monthlyTotals.length - 1],
         previousMonth: monthlyTotals[monthlyTotals.length - 2],
+        allocation:
+            (results[5] as BudgetAllocationTotals) +
+            TransactionCalculator.allocationTotals(older, range: range),
+        scope: scope,
+        budgetMonthStartDay: _preset == ReportRangePreset.budgetMonth
+            ? _monthlyStartDay
+            : null,
       );
     } catch (e) {
       if (token != _loadToken) return;
@@ -273,6 +326,42 @@ class ReportProvider extends ChangeNotifier {
       }
     }
   }
+
+  /// The expenses behind [categoryId]'s total in the current report: the
+  /// same range, scope and expense-only rule as [ReportData.categoryShares],
+  /// newest first. Reads the local database plus the cloud-only records the
+  /// report already loaded, so it works offline and fetches nothing new.
+  Future<List<TransactionModel>> categoryTransactions(String categoryId) async {
+    final data = _data;
+    final range = data?.range ?? _range;
+    final scope = data?.scope ?? _scope;
+    final local = await _repository.getTransactions(
+      filter: TransactionFilter(
+        type: TransactionType.expense,
+        categoryIds: {categoryId},
+        start: range.start,
+        end: range.end,
+        scope: scope,
+      ),
+    );
+    final localIds = {for (final t in local) t.id};
+    final older = data == null ? const <TransactionModel>[] : _older;
+    return [
+      ...local,
+      for (final t in older)
+        if (t.type == TransactionType.expense &&
+            t.categoryId == categoryId &&
+            range.contains(t.date) &&
+            !localIds.contains(t.id))
+          t,
+    ]..sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      return byDate != 0 ? byDate : b.createdAt.compareTo(a.createdAt);
+    });
+  }
+
+  /// True for a transaction in the report that is only stored in the cloud.
+  bool isCloudOnly(String id) => _olderIds.contains(id);
 
   /// Cloud-only transactions from [start] up to the retention cutoff; empty
   /// (with [historyNote] set) when they cannot be loaded.

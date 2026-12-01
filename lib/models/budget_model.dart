@@ -12,6 +12,15 @@ enum BudgetPeriod {
     (p) => p.name == value,
     orElse: () => throw FormatException('Unknown budget period: $value'),
   );
+
+  /// The period named [value], or null when it is missing or unknown
+  /// (records written before transactions had a budget allocation).
+  static BudgetPeriod? tryParse(Object? value) {
+    for (final p in BudgetPeriod.values) {
+      if (p.name == value) return p;
+    }
+    return null;
+  }
 }
 
 /// Severity of a budget alert, ordered from least to most severe.
@@ -91,6 +100,57 @@ class BudgetTarget {
 
   factory BudgetTarget.fromJson(Map<String, dynamic> json) =>
       BudgetTarget.fromMap(json);
+}
+
+/// The day of the month on which a scope's monthly budget starts.
+///
+/// Personal and household budgets each have their own setting. With
+/// [monthlyStartDay] 15 the monthly budget runs from the 15th of one month
+/// to the 14th of the next; in a month without that day (e.g. 31 in April)
+/// it starts on the month's last day (see `PeriodUtils.monthlyCycleRange`).
+///
+/// The setting only decides where monthly periods begin and end. Changing
+/// it never touches transactions or targets: every monthly period, past and
+/// present, is regrouped with the new start day, so history and the current
+/// period always follow one consistent rule. Weekly budgets are unaffected.
+class BudgetCycle {
+  const BudgetCycle({
+    required this.monthlyStartDay,
+    required this.updatedAt,
+    this.householdId,
+    this.updatedBy,
+  }) : assert(monthlyStartDay >= 1 && monthlyStartDay <= 31);
+
+  /// The default: calendar months, as before the setting existed.
+  static const int defaultStartDay = 1;
+
+  /// Stable cloud document ID (one per scope, last writer wins).
+  static const String cloudId = 'cycle_monthly';
+
+  static bool isValidDay(Object? day) => day is int && day >= 1 && day <= 31;
+
+  final int monthlyStartDay;
+  final DateTime updatedAt;
+
+  /// Household of a shared budget; null for a personal one.
+  final String? householdId;
+
+  /// UID of the member who last changed it.
+  final String? updatedBy;
+
+  Map<String, Object?> toMap() => {
+    'household_id': householdId ?? '',
+    'monthly_start_day': monthlyStartDay,
+    'updated_at': updatedAt.millisecondsSinceEpoch,
+    'updated_by': updatedBy,
+  };
+
+  factory BudgetCycle.fromMap(Map<String, Object?> map) => BudgetCycle(
+    monthlyStartDay: map['monthly_start_day']! as int,
+    updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at']! as int),
+    householdId: _household(map['household_id']),
+    updatedBy: map['updated_by'] as String?,
+  );
 }
 
 /// A spending limit for a single category over a weekly or monthly period.

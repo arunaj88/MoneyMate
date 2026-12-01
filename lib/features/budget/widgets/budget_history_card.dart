@@ -26,7 +26,9 @@ class BudgetHistoryCard extends StatelessWidget {
 
   String _shortLabel(BudgetStatus s) => period == BudgetPeriod.weekly
       ? DateFormat('d/M').format(s.range.start)
-      : DateFormat('MMM').format(s.range.start);
+      : DateFormat(
+          s.range.start.day == 1 ? 'MMM' : 'd MMM',
+        ).format(s.range.start);
 
   String _longLabel(BudgetStatus s, int index) {
     if (index == 0) {
@@ -34,7 +36,7 @@ class BudgetHistoryCard extends StatelessWidget {
     }
     return period == BudgetPeriod.weekly
         ? PeriodUtils.weekLabel(s.range)
-        : PeriodUtils.monthLabel(s.range);
+        : PeriodUtils.cycleLabel(s.range);
   }
 
   @override

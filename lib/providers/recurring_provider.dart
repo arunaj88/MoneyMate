@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/core/services/notification_events.dart';
 import 'package:money_mate/core/services/recurring_scheduler.dart';
 import 'package:money_mate/models/recurring_model.dart';
@@ -115,6 +116,7 @@ class RecurringProvider extends ChangeNotifier {
     String? householdId,
     String? createdBy,
     String? createdByName,
+    BudgetPeriod? budgetPeriod,
   }) {
     final repository = _repository;
     if (repository == null) {
@@ -124,6 +126,7 @@ class RecurringProvider extends ChangeNotifier {
       throw ArgumentError('Amount must be greater than zero');
     }
     if (categoryId.isEmpty) throw ArgumentError('Please choose a category');
+    TransactionProvider.validateBudgetPeriod(type, budgetPeriod);
     if (scope == TransactionScope.shared) {
       if (householdId == null || householdId.isEmpty) {
         throw ArgumentError(
@@ -151,6 +154,7 @@ class RecurringProvider extends ChangeNotifier {
         updatedAt: now,
         createdBy: createdBy,
         createdByName: createdByName,
+        budgetPeriod: type == TransactionType.expense ? budgetPeriod : null,
       );
       await repository.insert(rule);
       final added = await repository.commit(RecurringScheduler.due(rule, now));

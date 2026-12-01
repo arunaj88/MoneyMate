@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/core/services/cloud_history_loader.dart';
 import 'package:money_mate/core/services/cloud_transaction_store.dart';
 import 'package:money_mate/core/services/transaction_calculator.dart';
@@ -263,7 +264,9 @@ class TransactionProvider extends ChangeNotifier {
   /// Validates and stores a new transaction.
   ///
   /// A shared transaction needs the user's household ([householdId]) and
-  /// records its creator ([createdBy], [createdByName]).
+  /// records its creator ([createdBy], [createdByName]). An expense must
+  /// say which budget of its scope it counts against ([budgetPeriod]);
+  /// income is never counted by a budget, so it has none.
   Future<TransactionModel> addTransaction({
     required TransactionType type,
     required int amountMinor,
@@ -275,9 +278,11 @@ class TransactionProvider extends ChangeNotifier {
     String? householdId,
     String? createdBy,
     String? createdByName,
+    BudgetPeriod? budgetPeriod,
   }) async {
     _validate(amountMinor, categoryId);
     _validateScope(scope, householdId, createdBy);
+    validateBudgetPeriod(type, budgetPeriod);
     final now = DateTime.now();
     final transaction = TransactionModel(
       id: _uuid.v4(),
@@ -294,6 +299,7 @@ class TransactionProvider extends ChangeNotifier {
       createdBy: createdBy,
       createdByName: createdByName,
       updatedBy: createdBy,
+      budgetPeriod: type == TransactionType.expense ? budgetPeriod : null,
     );
     await _repository.insert(transaction);
     await _afterChange();
@@ -318,6 +324,9 @@ class TransactionProvider extends ChangeNotifier {
       note: transaction.note.trim(),
       updatedAt: DateTime.now(),
       updatedBy: updatedBy,
+      // Income has no budget. An expense keeps its allocation, or stays
+      // unallocated if it was recorded before allocation existed.
+      budgetPeriod: transaction.isIncome ? () => null : null,
     );
     if (isCloudOnly(transaction.id)) {
       final previous = _cloud.firstWhere((t) => t.id == transaction.id);
@@ -334,8 +343,10 @@ class TransactionProvider extends ChangeNotifier {
     await _afterChange();
   }
 
-  Future<void> deleteTransaction(String id) async {
-    TransactionModel? known;
+  /// Deletes [id]. [record] supplies the owning collection for a cloud-only
+  /// transaction this provider has not loaded (e.g. one shown in a report).
+  Future<void> deleteTransaction(String id, {TransactionModel? record}) async {
+    TransactionModel? known = record;
     for (final t in _transactions) {
       if (t.id == id) known = t;
     }
@@ -392,6 +403,18 @@ class TransactionProvider extends ChangeNotifier {
     }
     if (createdBy == null || createdBy.isEmpty) {
       throw ArgumentError('Sign in to add shared transactions');
+    }
+  }
+
+  /// A new expense needs a weekly or monthly budget allocation.
+  static void validateBudgetPeriod(
+    TransactionType type,
+    BudgetPeriod? budgetPeriod,
+  ) {
+    if (type == TransactionType.expense && budgetPeriod == null) {
+      throw ArgumentError(
+        'Choose which budget this expense is counted against',
+      );
     }
   }
 

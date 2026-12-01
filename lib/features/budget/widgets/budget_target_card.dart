@@ -29,7 +29,7 @@ class BudgetTargetCard extends StatelessWidget {
     final s = status;
     final periodLabel = s.period == BudgetPeriod.weekly
         ? PeriodUtils.weekLabel(s.range)
-        : PeriodUtils.monthLabel(s.range);
+        : PeriodUtils.cycleLabel(s.range);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );

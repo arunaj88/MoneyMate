@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/core/constants/app_constants.dart';
 import 'package:money_mate/core/services/household_service.dart';
 import 'package:money_mate/models/household_models.dart';
@@ -206,6 +207,7 @@ void main() {
         expect(
           () => transactions.addTransaction(
             type: TransactionType.expense,
+            budgetPeriod: BudgetPeriod.weekly,
             amountMinor: 500,
             categoryId: 'exp_food',
             date: DateTime(2026, 11, 22),
@@ -217,6 +219,7 @@ void main() {
 
         final t = await transactions.addTransaction(
           type: TransactionType.expense,
+          budgetPeriod: BudgetPeriod.weekly,
           amountMinor: 500,
           categoryId: 'exp_food',
           date: DateTime(2026, 11, 22),
@@ -235,6 +238,7 @@ void main() {
     test('personal transactions never carry a household', () async {
       final t = await transactions.addTransaction(
         type: TransactionType.expense,
+        budgetPeriod: BudgetPeriod.weekly,
         amountMinor: 500,
         categoryId: 'exp_food',
         date: DateTime(2026, 11, 22),

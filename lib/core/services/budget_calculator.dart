@@ -67,6 +67,19 @@ class BudgetCalculator {
     return best.amountMinor;
   }
 
+  /// Finds the monthly target in effect for the monthly budget period
+  /// [range]: the latest version effective before the period ends.
+  ///
+  /// Versions are normally created at the start of a period, where this is
+  /// the same as [targetFor]. After the monthly start day changes, versions
+  /// made under the old start day can fall inside a new period; such a
+  /// version then applies to that whole period, so neither the current
+  /// target nor any past one is lost.
+  static int? monthlyTargetFor(List<BudgetTarget> versions, DateRange range) {
+    final lastDay = range.lastDay;
+    return targetFor(versions, lastDay);
+  }
+
   /// Daily amount that can still be spent to stay on budget, including today.
   static int? dailyAllowance(BudgetStatus status, DateTime today) {
     if (!status.hasTarget || status.remainingMinor == null) return null;

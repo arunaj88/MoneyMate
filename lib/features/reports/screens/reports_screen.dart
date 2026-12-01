@@ -10,6 +10,7 @@ import 'package:money_mate/shared/widgets/app_card.dart';
 import 'package:money_mate/shared/widgets/charts.dart';
 import 'package:money_mate/shared/widgets/state_views.dart';
 import 'package:money_mate/features/household/widgets/household_widgets.dart';
+import 'package:money_mate/features/reports/screens/category_transactions_screen.dart';
 import 'package:money_mate/features/reports/widgets/report_cards.dart';
 
 /// Analytics: charts, category breakdown, savings and comparisons.
@@ -175,6 +176,8 @@ class _ReportBody extends StatelessWidget {
       children: [
         SavingsSummaryCard(data: data, formatter: formatter),
         gap,
+        BudgetAllocationCard(data: data, formatter: formatter),
+        gap,
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,12 +297,19 @@ class _ReportBody extends StatelessWidget {
                   formatter: formatter,
                   maxLegendItems: 6,
                   size: 170,
+                  onShareTap: (share) =>
+                      openCategoryTransactions(context, share.category),
                 ),
             ],
           ),
         ),
         gap,
-        TopCategoriesCard(data: data, formatter: formatter),
+        TopCategoriesCard(
+          data: data,
+          formatter: formatter,
+          onCategoryTap: (category) =>
+              openCategoryTransactions(context, category),
+        ),
         gap,
         MonthComparisonCard(data: data, formatter: formatter),
       ],

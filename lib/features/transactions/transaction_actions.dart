@@ -42,7 +42,7 @@ Future<bool> confirmAndDeleteTransaction(
   final provider = context.read<TransactionProvider>();
   final messenger = ScaffoldMessenger.of(context);
   try {
-    await provider.deleteTransaction(transaction.id);
+    await provider.deleteTransaction(transaction.id, record: transaction);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(

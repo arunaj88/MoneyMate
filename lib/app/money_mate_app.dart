@@ -260,16 +260,20 @@ List<SingleChildWidget> _accountProviders(
         budget!
           ..updateDependencies(settings, categories, transactions, household),
   ),
-  ChangeNotifierProxyProvider3<
+  ChangeNotifierProxyProvider4<
     SettingsProvider,
     CategoryProvider,
     TransactionProvider,
+    BudgetProvider,
     ReportProvider
   >(
     create: (_) =>
         ReportProvider(data.transactionRepository, history: data.historySource),
-    update: (_, settings, categories, transactions, report) =>
-        report!..updateDependencies(settings, categories, transactions),
+    // The budget provider supplies each scope's monthly budget start day
+    // for the "Budget month" range.
+    update: (_, settings, categories, transactions, budgets, report) =>
+        report!
+          ..updateDependencies(settings, categories, transactions, budgets),
   ),
   ChangeNotifierProxyProvider6<
     AuthProvider,

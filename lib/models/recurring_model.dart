@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/scope_models.dart';
 import 'package:money_mate/models/transaction_model.dart';
 
@@ -47,6 +48,7 @@ class RecurringRule {
     required this.updatedAt,
     this.createdBy,
     this.createdByName,
+    this.budgetPeriod,
   }) : assert(amountMinor > 0, 'Amount must be greater than zero'),
        assert(nextIndex >= 0),
        assert(
@@ -75,6 +77,10 @@ class RecurringRule {
   final DateTime updatedAt;
   final String? createdBy;
   final String? createdByName;
+
+  /// Budget every occurrence of an expense rule is counted against; null
+  /// for income and for rules created before budget allocation existed.
+  final BudgetPeriod? budgetPeriod;
 
   bool get isShared => scope == TransactionScope.shared;
   bool get isIncome => type == TransactionType.income;
@@ -165,6 +171,7 @@ class RecurringRule {
         updatedAt: updatedAt ?? this.updatedAt,
         createdBy: createdBy,
         createdByName: createdByName,
+        budgetPeriod: budgetPeriod,
       );
 
   Map<String, Object?> toMap() => {
@@ -183,6 +190,7 @@ class RecurringRule {
     'updated_at': updatedAt.millisecondsSinceEpoch,
     'created_by': createdBy,
     'created_by_name': createdByName,
+    'budget_period': budgetPeriod?.name,
   };
 
   factory RecurringRule.fromMap(Map<String, Object?> map) {
@@ -214,6 +222,7 @@ class RecurringRule {
       updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at']! as int),
       createdBy: map['created_by'] as String?,
       createdByName: map['created_by_name'] as String?,
+      budgetPeriod: BudgetPeriod.tryParse(map['budget_period']),
     );
   }
 

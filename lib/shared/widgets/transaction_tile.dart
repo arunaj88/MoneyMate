@@ -38,6 +38,7 @@ class TransactionTile extends StatelessWidget {
     final amountColor = isIncome ? finance.income : finance.expense;
     final subtitleParts = <String>[
       if (showDate) DateFormat('d MMM').format(transaction.date),
+      if (transaction.budgetPeriod case final period?) '${period.label} budget',
       transaction.paymentMethod.label,
       if (transaction.note.isNotEmpty) transaction.note,
     ];

@@ -127,12 +127,16 @@ class InMemoryTransactionRepository implements TransactionRepository {
     DateRange? range,
     String? categoryId,
     ScopeFilter scope = const ScopeFilter.personal(),
+    BudgetPeriod? countedToward,
   }) async => _in(scope)
       .where(
         (t) =>
             t.type == type &&
             _inRange(t.date, range) &&
-            (categoryId == null || t.categoryId == categoryId),
+            (categoryId == null || t.categoryId == categoryId) &&
+            (countedToward == null ||
+                !t.isExpense ||
+                t.countsToward(countedToward)),
       )
       .fold<int>(0, (s, t) => s + t.amountMinor);
 
@@ -140,14 +144,26 @@ class InMemoryTransactionRepository implements TransactionRepository {
   Future<List<PeriodTotals>> totalsForRanges(
     List<DateRange> ranges, {
     ScopeFilter scope = const ScopeFilter.personal(),
+    BudgetPeriod? countedToward,
   }) async => [
     for (final r in ranges)
       PeriodTotals(
         range: r,
         incomeMinor: TransactionCalculator.totalIncome(_in(scope), range: r),
-        expenseMinor: TransactionCalculator.totalExpense(_in(scope), range: r),
+        expenseMinor: TransactionCalculator.totalExpense(
+          countedToward == null
+              ? _in(scope)
+              : _in(scope).where((t) => t.countsToward(countedToward)),
+          range: r,
+        ),
       ),
   ];
+
+  @override
+  Future<BudgetAllocationTotals> allocationTotals({
+    required DateRange range,
+    ScopeFilter scope = const ScopeFilter.personal(),
+  }) async => TransactionCalculator.allocationTotals(_in(scope), range: range);
 
   @override
   Future<List<CategoryTotal>> totalsByCategory({
@@ -254,6 +270,24 @@ class InMemoryBudgetRepository implements BudgetRepository {
   @override
   Future<void> deleteCategoryBudget(String id) async =>
       categoryBudgets.removeWhere((b) => b.id == id);
+
+  /// Monthly start day per scope storage key ('' = personal).
+  final Map<String, int> monthlyStartDays = {};
+
+  @override
+  Future<int> getMonthlyStartDay({
+    DataScope scope = const DataScope.personal(),
+  }) async => monthlyStartDays[scope.storageKey] ?? 1;
+
+  @override
+  Future<void> setMonthlyStartDay(
+    int day, {
+    DataScope scope = const DataScope.personal(),
+    String? updatedBy,
+  }) async {
+    if (day < 1 || day > 31) throw ArgumentError.value(day);
+    monthlyStartDays[scope.storageKey] = day;
+  }
 }
 
 class InMemoryAppSettingsRepository implements AppSettingsRepository {
@@ -302,6 +336,7 @@ TransactionModel tx({
   String note = '',
   String? householdId,
   String? createdBy,
+  BudgetPeriod? budgetPeriod,
 }) {
   return TransactionModel(
     id: id,
@@ -317,6 +352,7 @@ TransactionModel tx({
         : TransactionScope.shared,
     householdId: householdId,
     createdBy: createdBy,
+    budgetPeriod: budgetPeriod,
   );
 }
 

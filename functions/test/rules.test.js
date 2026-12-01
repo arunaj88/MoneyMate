@@ -38,6 +38,7 @@ function personalTx(uid, id, extra = {}) {
     date: 1_700_000_000_000,
     note: 'Lunch',
     paymentMethod: 'card',
+    budgetPeriod: 'weekly',
     createdAt: 1_700_000_000_000,
     updatedAt: 1_700_000_000_000,
     deleted: false,
@@ -70,6 +71,7 @@ function sharedTx(uid, id, extra = {}) {
     date: 1_700_000_000_000,
     note: 'Weekly shop',
     paymentMethod: 'card',
+    budgetPeriod: 'monthly',
     createdAt: 1_700_000_000_000,
     updatedAt: 1_700_000_000_000,
     deleted: false,
@@ -163,6 +165,21 @@ test.describe('firestore.rules', { skip }, () => {
   });
 
   // ------------------------------------------------------------ personal
+
+  test('budgetPeriod is weekly, monthly, null or absent', async () => {
+    const ref = (id) => db(OWNER).doc(`users/${OWNER}/transactions/${id}`);
+    await assertSucceeds(ref('bp1').set(personalTx(OWNER, 'bp1', { budgetPeriod: 'monthly' })));
+    // Income, and documents from app versions before budget allocation.
+    await assertSucceeds(ref('bp2').set(personalTx(OWNER, 'bp2', { budgetPeriod: null })));
+    const legacy = personalTx(OWNER, 'bp3');
+    delete legacy.budgetPeriod;
+    await assertSucceeds(ref('bp3').set(legacy));
+    await assertFails(ref('bp4').set(personalTx(OWNER, 'bp4', { budgetPeriod: 'daily' })));
+    await assertFails(ref('bp5').set(personalTx(OWNER, 'bp5', { budgetPeriod: 7 })));
+    const shared = db(OWNER).doc(`households/${HID}/transactions/bp6`);
+    await assertFails(shared.set(sharedTx(OWNER, 'bp6', { budgetPeriod: 'yearly' })));
+    await assertSucceeds(shared.set(sharedTx(OWNER, 'bp6')));
+  });
 
   test('owner can write and read personal transactions', async () => {
     const ref = db(OWNER).doc(`users/${OWNER}/transactions/t1`);
@@ -485,6 +502,43 @@ test.describe('firestore.rules', { skip }, () => {
     await assertFails(db(PARTNER).doc(path).set(budget(OWNER)));
     await assertFails(db(STRANGER).doc(path).set(budget(STRANGER)));
     await assertFails(db(STRANGER).doc(path).get());
+  });
+
+  test('the monthly budget start day is one validated document per scope', async () => {
+    const cycle = (uid, startDay, id = 'cycle_monthly') => ({
+      id,
+      kind: 'cycle',
+      period: 'monthly',
+      startDay,
+      updatedAt: 1,
+      ...(uid ? { updatedBy: uid } : {}),
+      deleted: false,
+      serverUpdatedAt: now(),
+    });
+    // Household: any active member, shared by everyone.
+    const shared = `households/${HID}/budgets/cycle_monthly`;
+    await assertSucceeds(db(PARTNER).doc(shared).set(cycle(PARTNER, 15)));
+    await assertSucceeds(db(OWNER).doc(shared).get());
+    await assertSucceeds(db(OWNER).doc(shared).set(cycle(OWNER, 31)));
+    await assertFails(db(STRANGER).doc(shared).set(cycle(STRANGER, 15)));
+    await assertFails(db(STRANGER).doc(shared).get());
+    for (const bad of [0, 32, 1.5, '15']) {
+      await assertFails(db(OWNER).doc(shared).set(cycle(OWNER, bad)));
+    }
+    // Only under its fixed ID, and only for the monthly budget.
+    await assertFails(
+      db(OWNER)
+        .doc(`households/${HID}/budgets/cycle_weekly`)
+        .set(cycle(OWNER, 15, 'cycle_weekly')),
+    );
+    await assertFails(
+      db(OWNER).doc(shared).set({ ...cycle(OWNER, 15), period: 'weekly' }),
+    );
+    // Personal: private to its owner.
+    const personal = `users/${OWNER}/personalBudgets/cycle_monthly`;
+    await assertSucceeds(db(OWNER).doc(personal).set(cycle(null, 1)));
+    await assertFails(db(PARTNER).doc(personal).get());
+    await assertFails(db(PARTNER).doc(personal).set(cycle(null, 1)));
   });
 
   // ---------------------------------------------------------- membership

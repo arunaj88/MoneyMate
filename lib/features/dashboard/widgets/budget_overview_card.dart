@@ -46,7 +46,7 @@ class BudgetOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: Spacing.sm),
           _BudgetRow(
-            title: 'This week',
+            title: 'Weekly budget',
             subtitle: set == null
                 ? null
                 : PeriodUtils.weekLabel(set.weekly.range),
@@ -55,10 +55,11 @@ class BudgetOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: Spacing.lg),
           _BudgetRow(
-            title: 'This month',
+            title: 'Monthly budget',
             subtitle: set == null
                 ? null
-                : PeriodUtils.monthLabel(set.monthly.range),
+                : '${PeriodUtils.cycleLabel(set.monthly.range)} · '
+                      'starts on the ${PeriodUtils.ordinal(set.monthlyStartDay)}',
             status: set?.monthly,
             formatter: formatter,
           ),
@@ -97,6 +98,7 @@ class _BudgetRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: theme.textTheme.bodyLarge),
+                if (subtitle != null) Text(subtitle!, style: muted),
                 Text(
                   s == null
                       ? 'Loading…'

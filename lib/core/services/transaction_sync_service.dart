@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-
 import 'package:money_mate/models/scope_models.dart';
 import 'package:money_mate/models/sync_models.dart';
 import 'package:money_mate/models/transaction_model.dart';
@@ -631,7 +630,18 @@ class TransactionSyncService {
     // Categories first, so budgets can refer to them.
     for (final kind in [CloudRecordKind.categories, CloudRecordKind.budgets]) {
       try {
-        final pending = await settings.pendingRecords(scope, kind);
+        final all = await settings.pendingRecords(scope, kind);
+        // The monthly start day is uploaded on its own, so security rules
+        // deployed before it existed cannot hold back targets and category
+        // budgets; it stays pending until the rules accept it.
+        final pending = [
+          for (final p in all)
+            if (p.source != PendingSource.cycle) p,
+        ];
+        final cycles = [
+          for (final p in all)
+            if (p.source == PendingSource.cycle) p,
+        ];
         if (pending.isNotEmpty) {
           await records.upsertAll(partition, kind, [
             for (final p in pending) p.record,
@@ -639,6 +649,20 @@ class TransactionSyncService {
           // The commit has been confirmed by the server.
           await settings.confirmUploaded(scope, pending);
           report.settingsUploaded += pending.length;
+        }
+        if (cycles.isNotEmpty) {
+          try {
+            await records.upsertAll(partition, kind, [
+              for (final p in cycles) p.record,
+            ]);
+            await settings.confirmUploaded(scope, cycles);
+            report.settingsUploaded += cycles.length;
+          } on CloudAccessDeniedException catch (e) {
+            debugPrint(
+              'Monthly start day of ${partition.key} not accepted by the '
+              'cloud yet (security rules not deployed?): $e',
+            );
+          }
         }
         if (!download) continue;
 

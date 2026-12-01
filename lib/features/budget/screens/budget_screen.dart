@@ -18,6 +18,7 @@ import 'package:money_mate/shared/widgets/dialogs.dart';
 import 'package:money_mate/features/budget/widgets/budget_history_card.dart';
 import 'package:money_mate/features/budget/widgets/budget_target_card.dart';
 import 'package:money_mate/features/budget/widgets/category_budget_sheet.dart';
+import 'package:money_mate/features/budget/widgets/monthly_start_day_sheet.dart';
 
 /// Weekly and monthly targets, history and category budgets.
 class BudgetScreen extends StatefulWidget {
@@ -94,6 +95,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
     } else {
       content = Column(
         children: [
+          if (_period == BudgetPeriod.monthly) ...[
+            const MonthlyStartDayCard(),
+            const SizedBox(height: Spacing.lg),
+          ],
           BudgetTargetCard(
             status: status,
             formatter: formatter,
@@ -172,6 +177,15 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ],
               selected: {_period},
               onSelectionChanged: (s) => setState(() => _period = s.first),
+            ),
+            const SizedBox(height: Spacing.sm),
+            Text(
+              'Counts expenses allocated to the '
+              '${_period.label.toLowerCase()} budget when they were added.',
+              key: const Key('budgetAllocationHint'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: Spacing.lg),
             AnimatedSwitcher(

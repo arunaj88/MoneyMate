@@ -42,7 +42,8 @@ void main() {
       );
       final old = tx(id: 'keep', amountMinor: 500, date: DateTime(2026, 11, 1));
       await v6.db.insert(Tables.transactions, {
-        ...old.toMap(),
+        // The v6 schema has no budget_period column (added in v9).
+        ...old.toMap()..remove('budget_period'),
         'sync_status': 'synced',
       });
       await v6.close();

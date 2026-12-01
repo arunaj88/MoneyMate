@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/core/database/app_database.dart';
 import 'package:money_mate/core/utils/date_range.dart';
 import 'package:money_mate/models/report_models.dart';
@@ -32,16 +33,29 @@ abstract class TransactionRepository {
   Future<void> delete(String id, {DataScope? scope});
 
   /// Sum of amounts of [type], optionally limited to [range] / [categoryId].
+  ///
+  /// With [countedToward], only expenses counted by that budget are summed
+  /// (see [TransactionModel.countsToward]).
   Future<int> sumAmount({
     required TransactionType type,
     DateRange? range,
     String? categoryId,
     ScopeFilter scope = const ScopeFilter.personal(),
+    BudgetPeriod? countedToward,
   });
 
-  /// Income and expense totals for each of [ranges], in one query.
+  /// Income and expense totals for each of [ranges], in one query. With
+  /// [countedToward], expense totals only include expenses counted by that
+  /// budget.
   Future<List<PeriodTotals>> totalsForRanges(
     List<DateRange> ranges, {
+    ScopeFilter scope = const ScopeFilter.personal(),
+    BudgetPeriod? countedToward,
+  });
+
+  /// Expenses within [range] split by budget allocation.
+  Future<BudgetAllocationTotals> allocationTotals({
+    required DateRange range,
     ScopeFilter scope = const ScopeFilter.personal(),
   });
 
@@ -78,6 +92,18 @@ abstract class TransactionRepository {
 
 class SqliteTransactionRepository implements TransactionRepository {
   SqliteTransactionRepository(this._database);
+
+  /// SQL condition (and argument) for rows counted by [period]'s budget:
+  /// expenses allocated to it, plus unallocated ones from before budget
+  /// allocation existed.
+  static ({String sql, List<Object?> args}) _countedToward(
+    BudgetPeriod? period,
+  ) => period == null
+      ? (sql: '1 = 1', args: const [])
+      : (
+          sql: '(budget_period IS NULL OR budget_period = ?)',
+          args: [period.name],
+        );
 
   final AppDatabase _database;
 
@@ -258,10 +284,16 @@ class SqliteTransactionRepository implements TransactionRepository {
     DateRange? range,
     String? categoryId,
     ScopeFilter scope = const ScopeFilter.personal(),
+    BudgetPeriod? countedToward,
   }) async {
     final scopeSql = scope.sql();
     final where = <String>['type = ?', scopeSql.sql];
     final args = <Object?>[type.name, ...scopeSql.args];
+    if (countedToward != null && type == TransactionType.expense) {
+      final counted = _countedToward(countedToward);
+      where.add(counted.sql);
+      args.addAll(counted.args);
+    }
     if (range != null) {
       where.add('date >= ? AND date < ?');
       args.addAll([
@@ -285,20 +317,25 @@ class SqliteTransactionRepository implements TransactionRepository {
   Future<List<PeriodTotals>> totalsForRanges(
     List<DateRange> ranges, {
     ScopeFilter scope = const ScopeFilter.personal(),
+    BudgetPeriod? countedToward,
   }) async {
     if (ranges.isEmpty) return const [];
     final columns = <String>[];
     final args = <Object?>[];
+    final counted = _countedToward(countedToward);
     for (var i = 0; i < ranges.length; i++) {
       final r = ranges[i];
       for (final type in TransactionType.values) {
+        final isExpense = type == TransactionType.expense;
         columns.add(
           "COALESCE(SUM(CASE WHEN type = '${type.name}' AND date >= ? AND date < ? "
+          '${isExpense ? 'AND ${counted.sql} ' : ''}'
           'THEN amount_minor END), 0) AS ${type.name}_$i',
         );
         args.addAll([
           r.start.millisecondsSinceEpoch,
           r.end.millisecondsSinceEpoch,
+          if (isExpense) ...counted.args,
         ]);
       }
     }
@@ -326,6 +363,34 @@ class SqliteTransactionRepository implements TransactionRepository {
           expenseMinor: (row['expense_$i'] as int?) ?? 0,
         ),
     ];
+  }
+
+  @override
+  Future<BudgetAllocationTotals> allocationTotals({
+    required DateRange range,
+    ScopeFilter scope = const ScopeFilter.personal(),
+  }) async {
+    final scopeSql = scope.sql();
+    final rows = await _db.rawQuery(
+      'SELECT '
+      "COALESCE(SUM(CASE WHEN budget_period = 'weekly' THEN amount_minor END), 0) AS w, "
+      "COALESCE(SUM(CASE WHEN budget_period = 'monthly' THEN amount_minor END), 0) AS m, "
+      'COALESCE(SUM(CASE WHEN budget_period IS NULL THEN amount_minor END), 0) AS u '
+      'FROM ${Tables.transactions} '
+      'WHERE type = ? AND date >= ? AND date < ? AND ${scopeSql.sql}',
+      [
+        TransactionType.expense.name,
+        range.start.millisecondsSinceEpoch,
+        range.end.millisecondsSinceEpoch,
+        ...scopeSql.args,
+      ],
+    );
+    final row = rows.first;
+    return BudgetAllocationTotals(
+      weeklyMinor: (row['w'] as int?) ?? 0,
+      monthlyMinor: (row['m'] as int?) ?? 0,
+      unallocatedMinor: (row['u'] as int?) ?? 0,
+    );
   }
 
   @override

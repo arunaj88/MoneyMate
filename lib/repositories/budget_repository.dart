@@ -37,6 +37,19 @@ abstract class BudgetRepository {
   Future<void> upsertCategoryBudget(CategoryBudget budget);
 
   Future<void> deleteCategoryBudget(String id);
+
+  /// Day of the month [scope]'s monthly budget starts on (1 when unset).
+  Future<int> getMonthlyStartDay({
+    DataScope scope = const DataScope.personal(),
+  });
+
+  /// Sets the day (1–31) [scope]'s monthly budget starts on. Only the
+  /// setting changes; transactions and targets are left as they are.
+  Future<void> setMonthlyStartDay(
+    int day, {
+    DataScope scope = const DataScope.personal(),
+    String? updatedBy,
+  });
 }
 
 class SqliteBudgetRepository implements BudgetRepository {
@@ -151,6 +164,43 @@ class SqliteBudgetRepository implements BudgetRepository {
       if (rows.isEmpty) return;
       await _deleteWithin(txn, id, rows.first['household_id']! as String);
     });
+  }
+
+  @override
+  Future<int> getMonthlyStartDay({
+    DataScope scope = const DataScope.personal(),
+  }) async {
+    final rows = await _db.query(
+      Tables.budgetSettings,
+      columns: ['monthly_start_day'],
+      where: 'household_id = ?',
+      whereArgs: [scope.storageKey],
+      limit: 1,
+    );
+    final day = rows.isEmpty ? null : rows.first['monthly_start_day'];
+    return BudgetCycle.isValidDay(day)
+        ? day! as int
+        : BudgetCycle.defaultStartDay;
+  }
+
+  @override
+  Future<void> setMonthlyStartDay(
+    int day, {
+    DataScope scope = const DataScope.personal(),
+    String? updatedBy,
+  }) async {
+    if (!BudgetCycle.isValidDay(day)) {
+      throw ArgumentError.value(day, 'day', 'must be 1–31');
+    }
+    await _db.insert(Tables.budgetSettings, {
+      ...BudgetCycle(
+        monthlyStartDay: day,
+        updatedAt: DateTime.now(),
+        householdId: scope.householdId,
+        updatedBy: updatedBy,
+      ).toMap(),
+      'sync_status': _pending,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   static Future<void> _deleteWithin(

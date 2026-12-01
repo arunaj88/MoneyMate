@@ -1,3 +1,4 @@
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/scope_models.dart';
 
 export 'package:money_mate/models/scope_models.dart'
@@ -61,6 +62,7 @@ class TransactionModel {
     this.createdBy,
     this.createdByName,
     this.updatedBy,
+    this.budgetPeriod,
   }) : assert(amountMinor > 0, 'Amount must be greater than zero'),
        assert(
          (scope == TransactionScope.shared) == (householdId != null),
@@ -95,6 +97,23 @@ class TransactionModel {
   /// UID of the user who last changed it.
   final String? updatedBy;
 
+  /// The budget (weekly or monthly) of its own scope that this expense is
+  /// counted against; null for income, which no budget counts.
+  ///
+  /// Expenses recorded before transactions had an allocation are also null
+  /// ("unallocated"): they keep counting toward both the weekly and the
+  /// monthly budget, as every expense did then, so historical budget
+  /// figures never change. See [countsToward].
+  final BudgetPeriod? budgetPeriod;
+
+  /// True for an expense recorded before budget allocation existed.
+  bool get isUnallocatedExpense => isExpense && budgetPeriod == null;
+
+  /// Whether this transaction is spending against the [period] budget of
+  /// its own scope (personal or household; scopes are never mixed).
+  bool countsToward(BudgetPeriod period) =>
+      isExpense && (budgetPeriod == null || budgetPeriod == period);
+
   bool get isShared => scope == TransactionScope.shared;
   bool get isPersonal => scope == TransactionScope.personal;
 
@@ -115,6 +134,7 @@ class TransactionModel {
     String? createdBy,
     String? createdByName,
     String? updatedBy,
+    BudgetPeriod? Function()? budgetPeriod,
   }) {
     return TransactionModel(
       id: id,
@@ -131,6 +151,7 @@ class TransactionModel {
       createdBy: createdBy ?? this.createdBy,
       createdByName: createdByName ?? this.createdByName,
       updatedBy: updatedBy ?? this.updatedBy,
+      budgetPeriod: budgetPeriod != null ? budgetPeriod() : this.budgetPeriod,
     );
   }
 
@@ -157,6 +178,7 @@ class TransactionModel {
       createdBy: createdBy,
       createdByName: createdByName,
       updatedBy: updatedBy ?? this.updatedBy,
+      budgetPeriod: budgetPeriod,
     );
   }
 
@@ -175,6 +197,7 @@ class TransactionModel {
     'created_by': createdBy,
     'created_by_name': createdByName,
     'updated_by': updatedBy,
+    'budget_period': budgetPeriod?.name,
   };
 
   factory TransactionModel.fromMap(Map<String, Object?> map) {
@@ -198,6 +221,8 @@ class TransactionModel {
       createdBy: map['created_by'] as String?,
       createdByName: map['created_by_name'] as String?,
       updatedBy: map['updated_by'] as String?,
+      // Missing in rows and backups from before budget allocation.
+      budgetPeriod: BudgetPeriod.tryParse(map['budget_period']),
     );
   }
 
@@ -228,7 +253,8 @@ class TransactionModel {
       other.paymentMethod == paymentMethod &&
       other.updatedAt == updatedAt &&
       other.scope == scope &&
-      other.householdId == householdId;
+      other.householdId == householdId &&
+      other.budgetPeriod == budgetPeriod;
 
   @override
   int get hashCode => Object.hash(
@@ -242,6 +268,7 @@ class TransactionModel {
     updatedAt,
     scope,
     householdId,
+    budgetPeriod,
   );
 }
 

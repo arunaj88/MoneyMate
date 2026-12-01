@@ -15,6 +15,7 @@ ExportTransaction _t(
   String note = '',
   bool shared = false,
   String? addedBy,
+  String? budget,
 }) => ExportTransaction(
   date: date,
   type: type,
@@ -24,6 +25,7 @@ ExportTransaction _t(
   note: note,
   isShared: shared,
   addedBy: addedBy,
+  budget: budget ?? (type == TransactionType.expense ? 'Weekly' : ''),
 );
 
 /// Text or number values of a sheet's cells, row by row.
@@ -70,6 +72,7 @@ void main() {
         'Category',
         'Description',
         'Payment method',
+        'Budget',
         'Amount (AED)',
       ]);
       // Same-day rows keep their order; amounts are signed.
@@ -78,12 +81,20 @@ void main() {
         'Food',
         'Lunch',
         'Card',
+        'Weekly',
         '-12.34',
       ]);
       expect(values[8][3], 'Coffee');
-      expect(values[9].sublist(1), ['Income', 'Salary', '', 'Card', '5000.00']);
+      expect(values[9].sublist(1), [
+        'Income',
+        'Salary',
+        '',
+        'Card',
+        '',
+        '5000.00',
+      ]);
       expect(sheet.frozenRows, 7);
-      expect(sheet.autoFilter, 'A7:F10');
+      expect(sheet.autoFilter, 'A7:G10');
       expect(sheet.showGridLines, isFalse);
     });
 
@@ -191,12 +202,12 @@ void main() {
       // 5 Nov 2026 as an Excel date serial.
       expect(sheet, contains('<v>46331</v>'));
       expect(sheet, contains('<pane ySplit="7"'));
-      expect(sheet, contains('<autoFilter ref="A7:F8"/>'));
+      expect(sheet, contains('<autoFilter ref="A7:G8"/>'));
       expect(
         file('xl/workbook.xml'),
         contains(
           "_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">"
-          "'Personal'!\$A\$7:\$F\$8",
+          "'Personal'!\$A\$7:\$G\$8",
         ),
       );
       final styles = file('xl/styles.xml');

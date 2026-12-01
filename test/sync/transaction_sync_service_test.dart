@@ -255,6 +255,91 @@ void main() {
     });
   });
 
+  group('budget allocation', () {
+    test(
+      'an allocation made offline is uploaded and verified once online',
+      () async {
+        cloud.offline = true;
+        await transactions.insert(
+          tx(
+            id: 'w',
+            amountMinor: 100,
+            date: daysAgo(1),
+            budgetPeriod: BudgetPeriod.weekly,
+          ),
+        );
+        await transactions.insert(
+          tx(
+            id: 'hm',
+            amountMinor: 200,
+            date: daysAgo(1),
+            budgetPeriod: BudgetPeriod.monthly,
+          ),
+        );
+        await sync.synchronize(uid);
+        expect(cloud.docs(uid), isEmpty);
+        expect(await statusOf('w'), RecordSyncStatus.pending);
+
+        cloud.offline = false;
+        final result = await sync.synchronize(uid);
+        expect(result.report.uploaded, 2);
+        expect(
+          cloud.docs(uid)['w']!.transaction.budgetPeriod,
+          BudgetPeriod.weekly,
+        );
+        expect(
+          cloud.docs(uid)['hm']!.transaction.budgetPeriod,
+          BudgetPeriod.monthly,
+        );
+        expect(await statusOf('w'), RecordSyncStatus.synced);
+
+        // Changing weekly to monthly offline re-uploads the same document.
+        cloud.offline = true;
+        final w = (await transactions.getById('w'))!;
+        await transactions.update(
+          w.copyWith(
+            budgetPeriod: () => BudgetPeriod.monthly,
+            updatedAt: now.add(const Duration(minutes: 1)),
+          ),
+        );
+        await sync.synchronize(uid);
+        cloud.offline = false;
+        await sync.synchronize(uid);
+        expect(cloud.docs(uid).keys, unorderedEquals(['w', 'hm']));
+        expect(
+          cloud.docs(uid)['w']!.transaction.budgetPeriod,
+          BudgetPeriod.monthly,
+        );
+        expect(await statusOf('w'), RecordSyncStatus.synced);
+        expect(await localIds(), unorderedEquals(['w', 'hm']));
+      },
+    );
+
+    test(
+      'downloads keep the allocation; older documents stay unallocated',
+      () async {
+        cloud.putRemote(
+          uid,
+          CloudTransaction(
+            transaction: tx(
+              id: 'r-w',
+              amountMinor: 300,
+              date: daysAgo(2),
+              budgetPeriod: BudgetPeriod.weekly,
+            ),
+          ),
+        );
+        cloud.putRemote(uid, remote('r-old', date: daysAgo(2)));
+        await sync.synchronize(uid);
+        expect(
+          (await transactions.getById('r-w'))!.budgetPeriod,
+          BudgetPeriod.weekly,
+        );
+        expect((await transactions.getById('r-old'))!.budgetPeriod, isNull);
+      },
+    );
+  });
+
   group('two-way sync', () {
     test('downloads recent records from other devices only', () async {
       cloud.putRemote(uid, remote('r-new', date: daysAgo(5)));

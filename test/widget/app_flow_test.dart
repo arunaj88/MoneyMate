@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/transaction_model.dart';
 
 import '../helpers/app_harness.dart';
@@ -67,6 +68,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Please enter an amount'), findsOneWidget);
     expect(find.text('Please choose a category'), findsOneWidget);
+    // The budget allocation is mandatory and never preselected.
+    expect(
+      find.text('Please choose the weekly or monthly budget'),
+      findsOneWidget,
+    );
 
     // Zero amount.
     await tester.enterText(find.byKey(const Key('amountField')), '0');
@@ -85,6 +91,14 @@ void main() {
     await tester.tap(find.text('Groceries'));
     await tester.enterText(find.byKey(const Key('noteField')), 'Weekly shop');
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Weekly Budget'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly Budget'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Counts toward the personal weekly budget only'),
+      findsOneWidget,
+    );
     await tester.ensureVisible(save);
     await tester.pumpAndSettle();
     await tester.tap(save);
@@ -96,6 +110,7 @@ void main() {
     expect(saved.categoryId, 'exp_groceries');
     expect(saved.type, TransactionType.expense);
     expect(saved.note, 'Weekly shop');
+    expect(saved.budgetPeriod, BudgetPeriod.weekly);
 
     // Dashboard updated automatically.
     expect(

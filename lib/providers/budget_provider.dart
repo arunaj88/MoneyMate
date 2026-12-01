@@ -32,9 +32,14 @@ class BudgetSet {
     required this.weeklyHistory,
     required this.monthlyHistory,
     required this.categoryStatuses,
+    this.monthlyStartDay = BudgetCycle.defaultStartDay,
   });
 
   final DataScope scope;
+
+  /// Day of the month this scope's monthly budget starts on (1 = calendar
+  /// months). Monthly periods, history and category budgets follow it.
+  final int monthlyStartDay;
 
   /// Most recent period first.
   final List<BudgetStatus> weeklyHistory;
@@ -47,8 +52,16 @@ class BudgetSet {
 
 /// Weekly / monthly targets, category budgets, history and alerts.
 ///
-/// Weekly and monthly targets are independent; every expense counts toward
-/// both the week and the month containing its date. Income never counts.
+/// Weekly and monthly targets are independent. Each expense is allocated to
+/// one of them when it is recorded ([TransactionModel.budgetPeriod]) and
+/// counts only toward that budget of its own scope, never both. Expenses
+/// recorded before allocation existed are unallocated and keep counting
+/// toward both, as they always did, so historical figures never change.
+/// Income never counts.
+///
+/// Monthly periods start on each scope's own [BudgetSet.monthlyStartDay]
+/// (e.g. the 15th: 15 Nov – 14 Dec). Weekly periods follow the first day
+/// of the week as before.
 ///
 /// Personal budgets only count personal expenses and stay private; shared
 /// household budgets count the household's shared expenses and are synced
@@ -137,6 +150,13 @@ class BudgetProvider extends ChangeNotifier {
   List<CategoryBudgetStatus> get categoryStatuses =>
       _current?.categoryStatuses ?? const [];
 
+  /// Day of the month [scope]'s monthly budget starts on.
+  int monthlyStartDayFor(DataScope scope) =>
+      _sets[scope]?.monthlyStartDay ?? BudgetCycle.defaultStartDay;
+
+  /// Day of the month the selected scope's monthly budget starts on.
+  int get monthlyStartDay => monthlyStartDayFor(_selected);
+
   BudgetStatus? statusFor(BudgetPeriod period) =>
       period == BudgetPeriod.weekly ? weekly : monthly;
 
@@ -183,10 +203,10 @@ class BudgetProvider extends ChangeNotifier {
     Future.microtask(refresh);
   }
 
-  DateRange _currentRange(BudgetPeriod period, DateTime now) =>
+  DateRange _currentRange(BudgetPeriod period, DateTime now, int startDay) =>
       period == BudgetPeriod.weekly
       ? PeriodUtils.weekRange(now, firstWeekday: _firstDayOfWeek)
-      : PeriodUtils.monthRange(now);
+      : PeriodUtils.monthlyCycleRange(now, startDay: startDay);
 
   Future<void> refresh() async {
     final token = ++_loadToken;
@@ -226,21 +246,31 @@ class BudgetProvider extends ChangeNotifier {
   Future<BudgetSet> _compute(DataScope scope) async {
     final now = _clock();
     final spending = _spendingOf(scope);
+    final startDay = await _budgets.getMonthlyStartDay(scope: scope);
     final weeks = PeriodUtils.lastWeeks(
       now,
       AppConstants.weeklyHistoryCount,
       firstWeekday: _firstDayOfWeek,
     );
-    final months = PeriodUtils.lastMonths(
+    final months = PeriodUtils.lastMonthlyCycles(
       now,
       AppConstants.monthlyHistoryCount,
+      startDay: startDay,
     );
 
     final results = await Future.wait([
       _budgets.getTargetVersions(BudgetPeriod.weekly, scope: scope),
       _budgets.getTargetVersions(BudgetPeriod.monthly, scope: scope),
-      _transactions.totalsForRanges(weeks, scope: spending),
-      _transactions.totalsForRanges(months, scope: spending),
+      _transactions.totalsForRanges(
+        weeks,
+        scope: spending,
+        countedToward: BudgetPeriod.weekly,
+      ),
+      _transactions.totalsForRanges(
+        months,
+        scope: spending,
+        countedToward: BudgetPeriod.monthly,
+      ),
       _budgets.getCategoryBudgets(scope: scope),
     ]);
     // Historical periods older than the local window include the cloud
@@ -255,11 +285,11 @@ class BudgetProvider extends ChangeNotifier {
     final monthlyVersions = results[1] as List<BudgetTarget>;
     final weekTotals = HistoricalTotals.addToPeriods(
       results[2] as List<PeriodTotals>,
-      older,
+      _countedToward(older, BudgetPeriod.weekly),
     );
     final monthTotals = HistoricalTotals.addToPeriods(
       results[3] as List<PeriodTotals>,
-      older,
+      _countedToward(older, BudgetPeriod.monthly),
     );
     final categoryBudgets = (results[4] as List<CategoryBudget>)
         .where(
@@ -269,12 +299,13 @@ class BudgetProvider extends ChangeNotifier {
 
     final categoryStatuses = <CategoryBudgetStatus>[];
     for (final budget in categoryBudgets) {
-      final range = _currentRange(budget.period, now);
+      final range = _currentRange(budget.period, now, startDay);
       final spent = await _transactions.sumAmount(
         type: TransactionType.expense,
         range: range,
         categoryId: budget.categoryId,
         scope: spending,
+        countedToward: budget.period,
       );
       categoryStatuses.add(
         CategoryBudgetStatus(
@@ -306,8 +337,17 @@ class BudgetProvider extends ChangeNotifier {
         monthlyVersions,
       ),
       categoryStatuses: List.unmodifiable(categoryStatuses),
+      monthlyStartDay: startDay,
     );
   }
+
+  static List<TransactionModel> _countedToward(
+    List<TransactionModel> transactions,
+    BudgetPeriod period,
+  ) => [
+    for (final t in transactions)
+      if (t.countsToward(period)) t,
+  ];
 
   Future<List<TransactionModel>> _olderTransactions(
     ScopeFilter scope,
@@ -340,7 +380,9 @@ class BudgetProvider extends ChangeNotifier {
           (t) => BudgetCalculator.status(
             period: period,
             range: t.range,
-            targetMinor: BudgetCalculator.targetFor(versions, t.range.start),
+            targetMinor: period == BudgetPeriod.monthly
+                ? BudgetCalculator.monthlyTargetFor(versions, t.range)
+                : BudgetCalculator.targetFor(versions, t.range.start),
             spentMinor: t.expenseMinor,
           ),
         )
@@ -356,27 +398,63 @@ class BudgetProvider extends ChangeNotifier {
     if (amountMinor <= 0) {
       throw ArgumentError('Target must be greater than zero');
     }
+    await _saveTarget(period, amountMinor);
+  }
+
+  /// Removes the target from the current period onwards. Past periods keep
+  /// the target that applied to them.
+  Future<void> removeTarget(BudgetPeriod period) => _saveTarget(period, 0);
+
+  Future<void> _saveTarget(BudgetPeriod period, int amountMinor) async {
+    final scope = _selected;
     await _budgets.setTarget(
       period: period,
       amountMinor: amountMinor,
-      effectiveFrom: _currentRange(period, _clock()).start,
-      scope: _selected,
+      effectiveFrom: await _effectiveFrom(period, scope),
+      scope: scope,
       updatedBy: _uid,
     );
     _changed();
     await refresh();
   }
 
-  /// Removes the target from the current period onwards. Past periods keep
-  /// the target that applied to them.
-  Future<void> removeTarget(BudgetPeriod period) async {
-    await _budgets.setTarget(
-      period: period,
-      amountMinor: 0,
-      effectiveFrom: _currentRange(period, _clock()).start,
-      scope: _selected,
-      updatedBy: _uid,
-    );
+  /// Where a target set now takes effect: the start of the current period.
+  ///
+  /// A monthly version made under an earlier start day can lie inside the
+  /// current period; it is then the one replaced, so the new amount is the
+  /// latest version of this period ([BudgetCalculator.monthlyTargetFor]).
+  Future<DateTime> _effectiveFrom(BudgetPeriod period, DataScope scope) async {
+    final startDay = period == BudgetPeriod.monthly
+        ? await _budgets.getMonthlyStartDay(scope: scope)
+        : BudgetCycle.defaultStartDay;
+    final range = _currentRange(period, _clock(), startDay);
+    var from = range.start;
+    if (period == BudgetPeriod.monthly) {
+      for (final v in await _budgets.getTargetVersions(period, scope: scope)) {
+        if (range.contains(v.effectiveFrom) && v.effectiveFrom.isAfter(from)) {
+          from = v.effectiveFrom;
+        }
+      }
+    }
+    return from;
+  }
+
+  // ------------------------------------------------------ monthly start day
+
+  /// Sets the day of the month (1–31) the selected scope's monthly budget
+  /// starts on. Household budgets: any household member may change it, as
+  /// with the shared targets, and every member gets the same setting.
+  ///
+  /// Only where monthly periods begin and end changes: transactions,
+  /// targets and the weekly budget are untouched, and every monthly period
+  /// (history included) is recalculated with the new start day.
+  Future<void> setMonthlyStartDay(int day) async {
+    if (!BudgetCycle.isValidDay(day)) {
+      throw ArgumentError.value(day, 'day', 'must be 1–31');
+    }
+    final scope = _selected;
+    if (day == await _budgets.getMonthlyStartDay(scope: scope)) return;
+    await _budgets.setMonthlyStartDay(day, scope: scope, updatedBy: _uid);
     _changed();
     await refresh();
   }

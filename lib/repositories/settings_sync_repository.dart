@@ -9,7 +9,7 @@ import 'package:money_mate/models/transaction_model.dart';
 import 'package:money_mate/repositories/category_repository.dart';
 
 /// Which local row a [PendingRecord] confirms once uploaded.
-enum PendingSource { category, target, categoryBudget, tombstone }
+enum PendingSource { category, target, categoryBudget, cycle, tombstone }
 
 /// A local budget / category change ready to upload.
 class PendingRecord {
@@ -103,6 +103,18 @@ class SqliteSettingsSyncStore implements LocalSettingsSyncStore {
     updatedAtMs: t.updatedAt.millisecondsSinceEpoch,
   );
 
+  /// The scope's monthly start day: one fixed document per scope, so all
+  /// household members share a single setting (last writer wins).
+  static CloudRecord _cycleRecord(BudgetCycle c) => CloudRecord(
+    id: BudgetCycle.cloudId,
+    data: {
+      'kind': 'cycle',
+      'period': BudgetPeriod.monthly.name,
+      'startDay': c.monthlyStartDay,
+    },
+    updatedAtMs: c.updatedAt.millisecondsSinceEpoch,
+  );
+
   static CloudRecord _categoryBudgetRecord(
     CategoryBudget b,
     CategorySnapshot? category,
@@ -163,6 +175,22 @@ class SqliteSettingsSyncStore implements LocalSettingsSyncStore {
               source: PendingSource.target,
               localId: t.id!,
               stamp: t.updatedAt.millisecondsSinceEpoch,
+            ),
+          );
+        }
+        final cycles = await _db.query(
+          Tables.budgetSettings,
+          where: "sync_status = '$_pending' AND household_id = ?",
+          whereArgs: [scope.storageKey],
+        );
+        for (final r in cycles) {
+          final c = BudgetCycle.fromMap(r);
+          result.add(
+            PendingRecord(
+              record: _cycleRecord(c),
+              source: PendingSource.cycle,
+              localId: scope.storageKey,
+              stamp: c.updatedAt.millisecondsSinceEpoch,
             ),
           );
         }
@@ -250,6 +278,13 @@ class SqliteSettingsSyncStore implements LocalSettingsSyncStore {
             Tables.categoryBudgets,
             {'sync_status': _synced},
             where: 'id = ? AND updated_at = ?',
+            whereArgs: [p.localId, p.stamp],
+          );
+        case PendingSource.cycle:
+          batch.update(
+            Tables.budgetSettings,
+            {'sync_status': _synced},
+            where: 'household_id = ? AND updated_at = ?',
             whereArgs: [p.localId, p.stamp],
           );
         case PendingSource.tombstone:
@@ -449,6 +484,7 @@ class SqliteSettingsSyncStore implements LocalSettingsSyncStore {
     CloudRecord remote,
   ) async {
     final data = remote.data;
+    if (data['kind'] == 'cycle') return _applyCycle(txn, scope, remote);
     final BudgetPeriod period;
     try {
       period = BudgetPeriod.fromName(data['period'] as String? ?? '');
@@ -609,6 +645,55 @@ class SqliteSettingsSyncStore implements LocalSettingsSyncStore {
     if (tombstone != null) {
       await _dropTombstone(txn, CloudCollections.budgets, scope, remote.id);
     }
+    return true;
+  }
+
+  /// Applies the scope's monthly start day (last writer wins; a newer
+  /// unsent local change is kept and uploaded on the next sync).
+  Future<bool> _applyCycle(
+    Transaction txn,
+    DataScope scope,
+    CloudRecord remote,
+  ) async {
+    final day = remote.data['startDay'];
+    if (remote.deleted || !BudgetCycle.isValidDay(day)) return false;
+    final household = scope.storageKey;
+    final rows = await txn.query(
+      Tables.budgetSettings,
+      where: 'household_id = ?',
+      whereArgs: [household],
+      limit: 1,
+    );
+    final values = {
+      'household_id': household,
+      'monthly_start_day': day,
+      'updated_at': remote.updatedAtMs,
+      'updated_by': remote.data['updatedBy'] as String?,
+      'sync_status': _synced,
+    };
+    if (rows.isEmpty) {
+      await txn.insert(Tables.budgetSettings, values);
+      return true;
+    }
+    final local = rows.first;
+    final localAt = local['updated_at']! as int;
+    if (_localWins(local, remote.updatedAtMs)) return false;
+    if (localAt == remote.updatedAtMs && local['monthly_start_day'] == day) {
+      await txn.update(
+        Tables.budgetSettings,
+        {'sync_status': _synced},
+        where: 'household_id = ? AND updated_at = ?',
+        whereArgs: [household, localAt],
+      );
+      return false;
+    }
+    if (remote.updatedAtMs < localAt) return false;
+    await txn.update(
+      Tables.budgetSettings,
+      values,
+      where: 'household_id = ?',
+      whereArgs: [household],
+    );
     return true;
   }
 

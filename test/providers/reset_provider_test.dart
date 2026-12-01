@@ -193,6 +193,7 @@ void main() {
     await categories.load();
     await transactions.addTransaction(
       type: TransactionType.expense,
+      budgetPeriod: BudgetPeriod.weekly,
       amountMinor: 1200,
       categoryId: custom.id,
       date: now,
@@ -414,6 +415,7 @@ void main() {
 
       await transactions.addTransaction(
         type: TransactionType.expense,
+        budgetPeriod: BudgetPeriod.weekly,
         amountMinor: 300,
         categoryId: 'exp_food',
         date: now,
@@ -646,6 +648,7 @@ void main() {
     cloud.userDocDenied = true;
     await transactions.addTransaction(
       type: TransactionType.expense,
+      budgetPeriod: BudgetPeriod.weekly,
       amountMinor: 1200,
       categoryId: 'exp_food',
       date: now,

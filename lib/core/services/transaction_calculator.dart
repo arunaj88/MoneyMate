@@ -1,3 +1,4 @@
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/core/utils/date_range.dart';
 import 'package:money_mate/models/category_model.dart';
 import 'package:money_mate/models/report_models.dart';
@@ -31,6 +32,31 @@ class TransactionCalculator {
     Iterable<TransactionModel> transactions, {
     DateRange? range,
   }) => totalOf(transactions, TransactionType.expense, range: range);
+
+  /// Expenses within [range] split by the budget they are counted against.
+  static BudgetAllocationTotals allocationTotals(
+    Iterable<TransactionModel> transactions, {
+    DateRange? range,
+  }) {
+    var weekly = 0, monthly = 0, unallocated = 0;
+    for (final t in transactions) {
+      if (!t.isExpense) continue;
+      if (range != null && !range.contains(t.date)) continue;
+      switch (t.budgetPeriod) {
+        case BudgetPeriod.weekly:
+          weekly += t.amountMinor;
+        case BudgetPeriod.monthly:
+          monthly += t.amountMinor;
+        case null:
+          unallocated += t.amountMinor;
+      }
+    }
+    return BudgetAllocationTotals(
+      weeklyMinor: weekly,
+      monthlyMinor: monthly,
+      unallocatedMinor: unallocated,
+    );
+  }
 
   /// Income minus expenses.
   static int balance(

@@ -62,6 +62,55 @@ class PeriodUtils {
     DateTime(date.year, date.month + 1),
   );
 
+  /// First day of a monthly budget cycle in [year]/[month] for a cycle that
+  /// starts on [startDay] (1–31). In a month without that day the cycle
+  /// starts on the month's last day (31 → 30 April, 29/30/31 → 28 or 29
+  /// February). [month] may be outside 1–12; it is normalised like
+  /// `DateTime(year, month)`.
+  static DateTime cycleStartIn(int year, int month, int startDay) {
+    assert(startDay >= 1 && startDay <= 31, 'startDay must be 1–31');
+    final first = DateTime(year, month);
+    final lastDay = DateTime(first.year, first.month + 1, 0).day;
+    return DateTime(
+      first.year,
+      first.month,
+      startDay > lastDay ? lastDay : startDay,
+    );
+  }
+
+  /// The monthly budget cycle containing [date] when cycles start on
+  /// [startDay] of every month. Each cycle ends where the next one starts,
+  /// so consecutive cycles never overlap or leave a gap and every date is
+  /// in exactly one cycle. With [startDay] 1 this is [monthRange].
+  static DateRange monthlyCycleRange(DateTime date, {int startDay = 1}) {
+    final day = dateOnly(date);
+    var start = cycleStartIn(day.year, day.month, startDay);
+    if (day.isBefore(start)) {
+      start = cycleStartIn(day.year, day.month - 1, startDay);
+    }
+    return DateRange(
+      start,
+      cycleStartIn(start.year, start.month + 1, startDay),
+    );
+  }
+
+  /// The [count] most recent monthly budget cycles ending with the cycle
+  /// containing [date], oldest first. With [startDay] 1 this is [lastMonths].
+  static List<DateRange> lastMonthlyCycles(
+    DateTime date,
+    int count, {
+    int startDay = 1,
+  }) {
+    final current = monthlyCycleRange(date, startDay: startDay).start;
+    return List.generate(count, (i) {
+      final month = current.month - (count - 1 - i);
+      return DateRange(
+        cycleStartIn(current.year, month, startDay),
+        cycleStartIn(current.year, month + 1, startDay),
+      );
+    });
+  }
+
   static DateRange dayRange(DateTime date) =>
       DateRange(dateOnly(date), DateTime(date.year, date.month, date.day + 1));
 
@@ -121,6 +170,35 @@ class PeriodUtils {
 
   static String monthLabel(DateRange month) =>
       DateFormat('MMMM yyyy').format(month.start);
+
+  /// Label of a monthly budget cycle: the month name for a calendar month
+  /// ("December 2026"), otherwise its first and last day
+  /// ("15 Nov – 14 Dec 2026").
+  static String cycleLabel(DateRange cycle) {
+    final calendar =
+        cycle.start.day == 1 &&
+        cycle.end == DateTime(cycle.start.year, cycle.start.month + 1);
+    if (calendar) return monthLabel(cycle);
+    final last = cycle.lastDay;
+    final sameYear = cycle.start.year == last.year;
+    final from = DateFormat(sameYear ? 'd MMM' : 'd MMM yyyy');
+    return '${from.format(cycle.start)} – '
+        '${DateFormat('d MMM yyyy').format(last)}';
+  }
+
+  /// "1st", "2nd", "3rd", "4th" … "21st", "31st".
+  static String ordinal(int day) {
+    final teen = day % 100 >= 11 && day % 100 <= 13;
+    final suffix = teen
+        ? 'th'
+        : switch (day % 10) {
+            1 => 'st',
+            2 => 'nd',
+            3 => 'rd',
+            _ => 'th',
+          };
+    return '$day$suffix';
+  }
 
   static String shortMonthLabel(DateTime date) =>
       DateFormat('MMM').format(date);

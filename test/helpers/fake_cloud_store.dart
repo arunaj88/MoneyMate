@@ -193,6 +193,10 @@ class InMemoryRecordStore implements CloudRecordStore {
   bool offline = false;
   final Set<String> denied = {};
 
+  /// Document IDs the security rules reject on write (e.g. rules deployed
+  /// before that kind of document existed).
+  final Set<String> deniedIds = {};
+
   static String _key(CloudPartition p, CloudRecordKind kind) =>
       '${p.key}/${kind.name}';
 
@@ -231,6 +235,10 @@ class InMemoryRecordStore implements CloudRecordStore {
     List<CloudRecord> records,
   ) async {
     _check(partition);
+    // A batch is all or nothing, like a Firestore batched write.
+    if (records.any((r) => deniedIds.contains(r.id))) {
+      throw CloudAccessDeniedException(partition);
+    }
     for (final r in records) {
       (_docs[_key(partition, kind)] ??= {})[r.id] = CloudRecord(
         id: r.id,

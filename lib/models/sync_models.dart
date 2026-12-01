@@ -1,3 +1,4 @@
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/category_model.dart';
 import 'package:money_mate/models/scope_models.dart';
 import 'package:money_mate/models/transaction_model.dart';
@@ -206,6 +207,8 @@ class CloudTransaction {
     'date': transaction.date.millisecondsSinceEpoch,
     'note': transaction.note,
     'paymentMethod': transaction.paymentMethod.name,
+    // Null for income and for expenses recorded before budget allocation.
+    'budgetPeriod': transaction.budgetPeriod?.name,
     'createdAt': transaction.createdAt.millisecondsSinceEpoch,
     'updatedAt': transaction.updatedAt.millisecondsSinceEpoch,
     'deleted': deleted,
@@ -252,6 +255,8 @@ class CloudTransaction {
         createdBy: map['createdBy'] as String?,
         createdByName: map['createdByName'] as String?,
         updatedBy: map['updatedBy'] as String?,
+        // Absent from documents written before budget allocation existed.
+        budgetPeriod: BudgetPeriod.tryParse(map['budgetPeriod']),
       ),
       deleted: map['deleted'] == true,
       category: CategorySnapshot.fromCloudMap(map['category']),
@@ -271,6 +276,7 @@ bool contentEquals(TransactionModel a, TransactionModel b) =>
     a.date.millisecondsSinceEpoch == b.date.millisecondsSinceEpoch &&
     a.note == b.note &&
     a.paymentMethod == b.paymentMethod &&
+    a.budgetPeriod == b.budgetPeriod &&
     a.createdAt.millisecondsSinceEpoch == b.createdAt.millisecondsSinceEpoch &&
     a.updatedAt.millisecondsSinceEpoch == b.updatedAt.millisecondsSinceEpoch;
 

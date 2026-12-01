@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/core/database/app_database.dart';
 import 'package:money_mate/core/services/cloud_history_loader.dart';
 import 'package:money_mate/core/services/cloud_transaction_store.dart';
@@ -325,6 +326,7 @@ void main() {
 
       await transactions.addTransaction(
         type: TransactionType.expense,
+        budgetPeriod: BudgetPeriod.weekly,
         amountMinor: 250,
         categoryId: 'exp_food',
         date: DateTime.now(),

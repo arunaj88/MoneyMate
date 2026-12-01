@@ -731,6 +731,11 @@ class SqliteLocalSyncStore implements LocalSyncStore {
         where: 'household_id = ?',
         whereArgs: [householdId],
       );
+      await txn.delete(
+        Tables.budgetSettings,
+        where: 'household_id = ?',
+        whereArgs: [householdId],
+      );
       // Shared rules can no longer add to the household.
       await txn.delete(
         Tables.recurringRules,
@@ -796,6 +801,7 @@ class SqliteLocalSyncStore implements LocalSyncStore {
           Tables.archivedTotals,
           Tables.budgets,
           Tables.categoryBudgets,
+          Tables.budgetSettings,
           Tables.recurringRules,
         ]) {
           await txn.delete(
@@ -857,6 +863,11 @@ class SqliteLocalSyncStore implements LocalSyncStore {
       );
       await txn.delete(
         Tables.budgets,
+        where: "household_id = ''${older('updated_at')}",
+        whereArgs: args(),
+      );
+      await txn.delete(
+        Tables.budgetSettings,
         where: "household_id = ''${older('updated_at')}",
         whereArgs: args(),
       );
@@ -949,6 +960,7 @@ class SqliteLocalSyncStore implements LocalSyncStore {
         Tables.archivedTotals,
         Tables.categoryBudgets,
         Tables.budgets,
+        Tables.budgetSettings,
         Tables.transactions,
         Tables.recurringRules,
         Tables.savingsGoals,

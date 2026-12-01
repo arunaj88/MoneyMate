@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+
+import 'package:money_mate/core/utils/date_range.dart';
 import 'package:intl/intl.dart';
 
 import 'package:money_mate/core/theme/app_theme.dart';
 import 'package:money_mate/core/utils/money.dart';
+import 'package:money_mate/models/category_model.dart';
 import 'package:money_mate/providers/report_provider.dart';
 import 'package:money_mate/shared/widgets/app_card.dart';
 import 'package:money_mate/shared/widgets/category_avatar.dart';
@@ -78,6 +81,111 @@ class SavingsSummaryCard extends StatelessWidget {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The selected range's expenses split by the budget each one is counted
+/// against. Every expense is in one row only, so the rows add up to the
+/// range's expenses.
+class BudgetAllocationCard extends StatelessWidget {
+  const BudgetAllocationCard({
+    super.key,
+    required this.data,
+    required this.formatter,
+  });
+
+  final ReportData data;
+  final CurrencyFormatter formatter;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final allocation = data.allocation;
+    final total = allocation.totalMinor;
+    final rows = [
+      ('Weekly budget', allocation.weeklyMinor, theme.colorScheme.primary),
+      ('Monthly budget', allocation.monthlyMinor, theme.colorScheme.tertiary),
+      // Only shown while the range has expenses from before allocation.
+      if (allocation.unallocatedMinor > 0)
+        (
+          'Before budget allocation',
+          allocation.unallocatedMinor,
+          theme.colorScheme.outline,
+        ),
+    ];
+
+    return AppCard(
+      key: const Key('budgetAllocationCard'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader(
+            title: 'Spending by budget',
+            subtitle: 'Expenses in this period by the budget they count toward',
+          ),
+          const SizedBox(height: Spacing.md),
+          for (final (label, amount, color) in rows) ...[
+            LabelAmountRow(
+              label: Text(label, style: theme.textTheme.bodyMedium),
+              amount: Text(
+                formatter.format(amount),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 0 : amount / total,
+                minHeight: 6,
+                color: color,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                semanticsLabel: label,
+              ),
+            ),
+            const SizedBox(height: Spacing.md),
+          ],
+          if (data.isBudgetMonth) ...[
+            LabelAmountRow(
+              label: Text(
+                'Counted toward the monthly budget',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              amount: Text(
+                formatter.format(
+                  allocation.monthlyMinor + allocation.unallocatedMinor,
+                ),
+                key: const Key('budgetMonthCountedTotal'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: Spacing.xs),
+            Text(
+              'This range is the current monthly budget period, starting on '
+              'the ${PeriodUtils.ordinal(data.budgetMonthStartDay!)}.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: Spacing.xs),
+          ],
+          if (allocation.unallocatedMinor > 0)
+            Text(
+              'Expenses added before budget allocation count toward both '
+              'the weekly and the monthly budget.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
         ],
       ),
     );
@@ -263,16 +371,20 @@ class MonthComparisonCard extends StatelessWidget {
   }
 }
 
-/// Ranked list of the categories with the highest spending.
+/// Ranked list of the categories with the highest spending. With
+/// [onCategoryTap], every row (icon, name, amount and bar) opens that
+/// category.
 class TopCategoriesCard extends StatelessWidget {
   const TopCategoriesCard({
     super.key,
     required this.data,
     required this.formatter,
+    this.onCategoryTap,
   });
 
   final ReportData data;
   final CurrencyFormatter formatter;
+  final ValueChanged<CategoryModel>? onCategoryTap;
 
   @override
   Widget build(BuildContext context) {
@@ -293,8 +405,15 @@ class TopCategoriesCard extends StatelessWidget {
               ),
             ),
           for (var i = 0; i < top.length; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
+            _TappableRow(
+              key: ValueKey('topCategory-${top[i].category.id}'),
+              semanticLabel:
+                  '${top[i].category.name}, '
+                  '${formatter.format(top[i].totalMinor)}. '
+                  'Show transactions',
+              onTap: onCategoryTap == null
+                  ? null
+                  : () => onCategoryTap!(top[i].category),
               child: Row(
                 children: [
                   SizedBox(
@@ -348,10 +467,50 @@ class TopCategoriesCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onCategoryTap != null) ...[
+                    const SizedBox(width: Spacing.xs),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ],
                 ],
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A top-category row, tappable as a whole when [onTap] is set.
+class _TappableRow extends StatelessWidget {
+  const _TappableRow({
+    super.key,
+    required this.child,
+    required this.semanticLabel,
+    this.onTap,
+  });
+
+  final Widget child;
+  final String semanticLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final padded = Padding(
+      padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
+      child: child,
+    );
+    if (onTap == null) return padded;
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Spacing.radiusSm),
+        child: padded,
       ),
     );
   }

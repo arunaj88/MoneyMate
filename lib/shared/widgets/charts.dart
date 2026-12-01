@@ -463,12 +463,16 @@ class CategoryDonutChart extends StatefulWidget {
     required this.formatter,
     this.maxLegendItems = 5,
     this.size = 150,
+    this.onShareTap,
   });
 
   final List<CategoryShare> shares;
   final CurrencyFormatter formatter;
   final int maxLegendItems;
   final double size;
+
+  /// When set, each category's legend row is tappable.
+  final ValueChanged<CategoryShare>? onShareTap;
 
   @override
   State<CategoryDonutChart> createState() => _CategoryDonutChartState();
@@ -559,9 +563,13 @@ class _CategoryDonutChartState extends State<CategoryDonutChart> {
       children: [
         for (final s in legendItems)
           _LegendRow(
+            key: ValueKey('legend-${s.category.id}'),
             color: s.category.color,
             label: s.category.name,
             value: '${s.percent.toStringAsFixed(0)}%',
+            onTap: widget.onShareTap == null
+                ? null
+                : () => widget.onShareTap!(s),
           ),
         if (otherTotal > 0)
           _LegendRow(
@@ -597,19 +605,22 @@ class _CategoryDonutChartState extends State<CategoryDonutChart> {
 
 class _LegendRow extends StatelessWidget {
   const _LegendRow({
+    super.key,
     required this.color,
     required this.label,
     required this.value,
+    this.onTap,
   });
 
   final Color color;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
@@ -633,8 +644,20 @@ class _LegendRow extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
+          if (onTap != null)
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 16,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
         ],
       ),
+    );
+    if (onTap == null) return row;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Spacing.radiusSm),
+      child: row,
     );
   }
 }

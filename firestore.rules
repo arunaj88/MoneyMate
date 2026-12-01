@@ -109,6 +109,9 @@ service cloud.firestore {
         && (d.deleted == false || d.deletedAt is int)
         && optionalString(d, 'note', 500)
         && optionalString(d, 'paymentMethod', 32)
+        && (!('budgetPeriod' in d)
+          || d.budgetPeriod == null
+          || d.budgetPeriod in ['weekly', 'monthly'])
         && d.serverUpdatedAt == request.time;
     }
 
@@ -121,10 +124,18 @@ service cloud.firestore {
         && d.serverUpdatedAt == request.time;
     }
 
+    // A target version, a category budget, or the scope's monthly budget
+    // start day (one 'cycle_monthly' document per scope, day 1-31).
     function validBudget(recordId) {
       let d = incoming();
       return validRecord(recordId)
         && (d.deleted == true
+          || (d.kind == 'cycle'
+            && recordId == 'cycle_monthly'
+            && d.period == 'monthly'
+            && d.startDay is int
+            && d.startDay >= 1
+            && d.startDay <= 31)
           || (d.kind in ['target', 'category']
             && d.period in ['weekly', 'monthly']
             && d.amountMinor is int

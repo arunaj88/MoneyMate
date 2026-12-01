@@ -61,6 +61,7 @@ class RecurringScheduler {
           createdBy: rule.createdBy,
           createdByName: rule.createdByName,
           updatedBy: rule.createdBy,
+          budgetPeriod: rule.isIncome ? null : rule.budgetPeriod,
         ),
       );
       index++;

@@ -189,8 +189,9 @@ void main() {
     final factory = databaseFactoryFfiNoIsolate;
     final path = p.join(dir.path, 'v3.db');
     final v3 = await AppDatabase.openAtPath(factory, path, version: 3);
-    await SqliteTransactionRepository(v3).insert(
-      TransactionModel(
+    // Raw insert: the v3 schema has no budget_period column (v9).
+    await v3.db.insert(Tables.transactions, {
+      ...TransactionModel(
         id: 'kept',
         type: TransactionType.expense,
         amountMinor: 500,
@@ -198,8 +199,9 @@ void main() {
         date: DateTime(2026, 11),
         createdAt: DateTime(2026, 11),
         updatedAt: DateTime(2026, 11),
-      ),
-    );
+      ).toMap()..remove('budget_period'),
+      'sync_status': 'pending',
+    });
     final before = await v3.db.rawQuery(
       "SELECT name FROM sqlite_master WHERE name = '${Tables.recurringRules}'",
     );
