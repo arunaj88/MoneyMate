@@ -233,7 +233,8 @@ void main() {
     await budgets.setMonthlyStartDay(15);
     final status = set(personal).categoryStatuses.single.status;
     expect(status.range.start, DateTime(2026, 11, 15));
-    expect(status.spentMinor, 1600);
+    // p15 + pDec, and the weekly pWeek: all of the category's spending.
+    expect(status.spentMinor, 8600);
   });
 
   test('rejects days outside 1–31', () async {
@@ -268,6 +269,26 @@ void main() {
       );
       // The weekly expense is in the range but reported separately.
       expect(data.allocation.weeklyMinor, 7000);
+    });
+
+    test('monthly category budgets match the "Budget month" report', () async {
+      await budgets.setMonthlyStartDay(15);
+      await budgets.saveCategoryBudget(
+        categoryId: 'exp_food',
+        period: BudgetPeriod.monthly,
+        amountMinor: 10000,
+      );
+      await sync();
+      await report.selectPreset(ReportRangePreset.budgetMonth);
+      final share = report.data!.categoryShares.single;
+      // Weekly and monthly expenses are both in the category's total.
+      expect(share.totalMinor, 8600);
+      expect(
+        set(personal).categoryStatuses.single.status.spentMinor,
+        share.totalMinor,
+      );
+      // The overall monthly budget still counts monthly expenses only.
+      expect(set(personal).monthly.spentMinor, 1600);
     });
 
     test('follows the household start day in the household view', () async {

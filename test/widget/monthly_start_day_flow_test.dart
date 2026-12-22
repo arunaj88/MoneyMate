@@ -29,6 +29,16 @@ void main() {
         ),
       ],
     );
+    await harness.budgets.upsertCategoryBudget(
+      CategoryBudget(
+        id: 'food',
+        categoryId: 'exp_food',
+        period: BudgetPeriod.monthly,
+        amountMinor: 50000,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
     await harness.pump(tester);
     await openTab(tester, 'Budget');
     await tester.tap(find.text('Monthly').first);
@@ -83,6 +93,19 @@ void main() {
     );
     // Only the expense from the start of the period is counted.
     expect(find.textContaining('You have spent AED 42.00'), findsOneWidget);
+    // Category budgets name the same budget month and count its spending.
+    expect(
+      find.text(
+        'Monthly limits · ${PeriodUtils.cycleLabel(cycle)}\n'
+        'Counts all expenses in each category',
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('AED 42.00 of AED 500.00', skipOffstage: false),
+      findsOneWidget,
+    );
     // Transactions are untouched.
     expect(harness.transactions.items, hasLength(2));
 

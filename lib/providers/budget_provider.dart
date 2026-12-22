@@ -59,6 +59,10 @@ class BudgetSet {
 /// toward both, as they always did, so historical figures never change.
 /// Income never counts.
 ///
+/// Monthly category budgets are the exception: they count every expense of
+/// the category in the budget month, whichever budget it is allocated to,
+/// so they match the category totals of the "Budget month" report.
+///
 /// Monthly periods start on each scope's own [BudgetSet.monthlyStartDay]
 /// (e.g. the 15th: 15 Nov – 14 Dec). Weekly periods follow the first day
 /// of the week as before.
@@ -305,7 +309,10 @@ class BudgetProvider extends ChangeNotifier {
         range: range,
         categoryId: budget.categoryId,
         scope: spending,
-        countedToward: budget.period,
+        // Monthly: all of the category's spending, as in the report.
+        countedToward: budget.period == BudgetPeriod.weekly
+            ? BudgetPeriod.weekly
+            : null,
       );
       categoryStatuses.add(
         CategoryBudgetStatus(

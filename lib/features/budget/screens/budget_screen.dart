@@ -3,6 +3,7 @@ import 'package:money_mate/shared/widgets/state_views.dart';
 import 'package:provider/provider.dart';
 
 import 'package:money_mate/core/theme/app_theme.dart';
+import 'package:money_mate/core/utils/date_range.dart';
 import 'package:money_mate/core/utils/money.dart';
 import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/scope_models.dart';
@@ -106,7 +107,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
             onRemove: () => _removeTarget(status),
           ),
           const SizedBox(height: Spacing.lg),
-          _CategoryBudgetsCard(period: _period, formatter: formatter),
+          _CategoryBudgetsCard(
+            period: _period,
+            range: status.range,
+            formatter: formatter,
+          ),
           const SizedBox(height: Spacing.lg),
           BudgetHistoryCard(
             period: _period,
@@ -203,9 +208,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
 }
 
 class _CategoryBudgetsCard extends StatelessWidget {
-  const _CategoryBudgetsCard({required this.period, required this.formatter});
+  const _CategoryBudgetsCard({
+    required this.period,
+    required this.range,
+    required this.formatter,
+  });
 
   final BudgetPeriod period;
+
+  /// The budget week or budget month the spending below is counted in.
+  final DateRange range;
   final CurrencyFormatter formatter;
 
   @override
@@ -215,6 +227,9 @@ class _CategoryBudgetsCard extends StatelessWidget {
       period,
     );
     final categories = context.watch<CategoryProvider>().byId;
+    final periodLabel = period == BudgetPeriod.weekly
+        ? PeriodUtils.weekLabel(range)
+        : PeriodUtils.cycleLabel(range);
 
     return AppCard(
       child: Column(
@@ -222,7 +237,10 @@ class _CategoryBudgetsCard extends StatelessWidget {
         children: [
           SectionHeader(
             title: 'Category budgets',
-            subtitle: '${period.label} limits per category',
+            subtitle: period == BudgetPeriod.monthly
+                ? 'Monthly limits · $periodLabel\n'
+                      'Counts all expenses in each category'
+                : 'Weekly limits · $periodLabel',
             trailing: IconButton.filledTonal(
               key: Key('addCategoryBudget-${period.name}'),
               tooltip: 'Add category budget',

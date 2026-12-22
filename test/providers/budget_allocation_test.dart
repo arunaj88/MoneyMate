@@ -193,7 +193,7 @@ void main() {
     expect(await spent(), (0, 300, 400, 0));
   });
 
-  test('category budgets count only expenses of their period', () async {
+  test('weekly category budgets count only weekly expenses', () async {
     budgets.selectScope(personal);
     await budgets.saveCategoryBudget(
       categoryId: 'exp_food',
