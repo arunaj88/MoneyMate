@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,8 @@ import 'package:money_mate/core/theme/app_theme.dart';
 import 'package:money_mate/core/utils/date_range.dart';
 import 'package:money_mate/core/utils/money.dart';
 import 'package:money_mate/models/savings_model.dart';
+import 'package:money_mate/models/scope_models.dart';
+import 'package:money_mate/providers/budget_provider.dart';
 import 'package:money_mate/providers/dashboard_provider.dart';
 import 'package:money_mate/providers/savings_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
@@ -13,20 +17,28 @@ import 'package:money_mate/shared/widgets/dialogs.dart';
 import 'package:money_mate/features/savings/widgets/savings_widgets.dart';
 
 /// Bottom sheet that moves money into a goal (Add money) or back out of it
-/// (Withdraw money).
+/// (Withdraw money). With [budgetLeftoverMinor] it moves leftover budget
+/// money into a goal instead.
 class MoneyEntrySheet extends StatefulWidget {
   const MoneyEntrySheet({
     super.key,
     required this.type,
     this.initialGoal,
     this.ownership = SavingsOwnership.personal,
-  });
+    this.budgetLeftoverMinor,
+  }) : assert(
+         budgetLeftoverMinor == null || type == SavingsEntryType.deposit,
+         'Leftover budget money can only be added to a goal',
+       );
 
   final SavingsEntryType type;
   final SavingsGoal? initialGoal;
 
   /// Which goals can be picked.
   final SavingsOwnership ownership;
+
+  /// Leftover budget money that can be moved; null for an ordinary entry.
+  final int? budgetLeftoverMinor;
 
   @override
   State<MoneyEntrySheet> createState() => _MoneyEntrySheetState();
@@ -37,11 +49,62 @@ class _MoneyEntrySheetState extends State<MoneyEntrySheet> {
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
   late String? _goalId = widget.initialGoal?.id;
+
+  /// Most that can be moved from the budget (null: not a budget move).
+  late int? _leftover = widget.budgetLeftoverMinor;
   DateTime _date = PeriodUtils.dateOnly(DateTime.now());
   bool _saving = false;
   String? _error;
 
   bool get _isDeposit => widget.type == SavingsEntryType.deposit;
+
+  /// The available balance this goal draws on, when the dashboard shows
+  /// that view (personal or household). Shared goals draw on none.
+  int? _availableIn(DashboardProvider dashboard) {
+    final data = dashboard.data;
+    if (data == null) return null;
+    return switch (widget.ownership) {
+      SavingsOwnership.personal when data.scope.includePersonal =>
+        data.availableMinor,
+      SavingsOwnership.household when !data.scope.includePersonal =>
+        data.availableMinor,
+      _ => null,
+    };
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final leftover = _leftover;
+    if (leftover == null) return;
+    // Moving everything is the usual choice, but some of it may have been
+    // spent since that budget month ended.
+    final available = _availableIn(context.read<DashboardProvider>());
+    final amount = available == null ? leftover : min(leftover, available);
+    if (amount > 0) _amountController.text = Money.toInputString(amount);
+    if (_goalId != null) return;
+    final goals = _eligible(context.read<SavingsProvider>());
+    if (goals.length == 1) _goalId = goals.single.id;
+  }
+
+  /// Checks the leftover again just before moving [amount]: another device
+  /// or household member may have moved some meanwhile.
+  Future<void> _checkLeftover(SavingsProvider savings, int amount) async {
+    final householdId = savings.householdId;
+    final scope =
+        widget.ownership == SavingsOwnership.household && householdId != null
+        ? DataScope.household(householdId)
+        : const DataScope.personal();
+    final formatter = context.read<SettingsProvider>().formatter;
+    final budget = await context.read<BudgetProvider>().loadSavings(scope);
+    final left = await savings.leftToMove(scope, budget);
+    if (amount <= left) return;
+    if (mounted) setState(() => _leftover = left);
+    throw SavingsException(
+      'Only ${formatter.format(left)} is left over from your budget '
+      'months now.',
+    );
+  }
 
   @override
   void dispose() {
@@ -80,11 +143,13 @@ class _MoneyEntrySheetState extends State<MoneyEntrySheet> {
     setState(() => _saving = true);
     try {
       if (_isDeposit) {
+        if (_leftover != null) await _checkLeftover(savings, amount);
         await savings.addMoney(
           goal,
           amountMinor: amount,
           date: _date,
           note: _noteController.text,
+          fromBudget: _leftover != null,
         );
       } else {
         await savings.withdrawMoney(
@@ -139,24 +204,17 @@ class _MoneyEntrySheetState extends State<MoneyEntrySheet> {
     final formatter = context.select<SettingsProvider, CurrencyFormatter>(
       (s) => s.formatter,
     );
-    // The available balance this goal draws on, when the dashboard shows
-    // that view (personal or household). Shared goals draw on none.
-    final dashboard = context.select<DashboardProvider, int?>((d) {
-      final data = d.data;
-      if (data == null) return null;
-      return switch (widget.ownership) {
-        SavingsOwnership.personal when data.scope.includePersonal =>
-          data.availableMinor,
-        SavingsOwnership.household when !data.scope.includePersonal =>
-          data.availableMinor,
-        _ => null,
-      };
-    });
+    final dashboard = context.select<DashboardProvider, int?>(_availableIn);
     final goals = _eligible(savings);
     // The goal may have been deleted or become ineligible meanwhile.
     final goal = goals.where((g) => g.id == _goalId).firstOrNull;
     final color = _isDeposit ? finance.income : finance.warning;
-    final title = _isDeposit ? 'Add money' : 'Withdraw money';
+    final leftover = _leftover;
+    final title = leftover != null
+        ? 'Move to savings'
+        : _isDeposit
+        ? 'Add money'
+        : 'Withdraw money';
 
     final amount = Money.parseToMinor(_amountController.text) ?? 0;
     String? hint;
@@ -164,7 +222,11 @@ class _MoneyEntrySheetState extends State<MoneyEntrySheet> {
       hint = amount > dashboard
           ? 'This is more than your available balance '
                 '(${formatter.format(dashboard)}).'
+          : leftover != null
+          ? 'Left over from budget months: ${formatter.format(leftover)}'
           : 'Available balance: ${formatter.format(dashboard)}';
+    } else if (leftover != null) {
+      hint = 'Left over from budget months: ${formatter.format(leftover)}';
     } else if (!_isDeposit && goal != null) {
       hint = 'Saved in this goal: ${formatter.format(goal.savedMinor)}';
     }
@@ -282,6 +344,10 @@ class _MoneyEntrySheetState extends State<MoneyEntrySheet> {
                     final base = validateAmount(value);
                     if (base != null) return base;
                     final minor = Money.parseToMinor(value!)!;
+                    if (leftover != null && minor > leftover) {
+                      return 'Only ${formatter.format(leftover)} is left '
+                          'over from your budget months';
+                    }
                     if (!_isDeposit &&
                         goal != null &&
                         minor > goal.savedMinor) {

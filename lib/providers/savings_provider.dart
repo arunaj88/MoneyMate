@@ -8,6 +8,7 @@ import 'package:money_mate/core/services/cloud_transaction_store.dart';
 import 'package:money_mate/core/services/savings_calculator.dart';
 import 'package:money_mate/core/utils/date_range.dart';
 import 'package:money_mate/core/utils/money.dart';
+import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/savings_model.dart';
 import 'package:money_mate/models/scope_models.dart';
 import 'package:money_mate/models/sync_models.dart';
@@ -530,12 +531,14 @@ class SavingsProvider extends ChangeNotifier {
 
   /// Puts [amountMinor] into [goal]. Only active goals accept money. For a
   /// shared goal this records the user's contribution; it is queued when
-  /// offline.
+  /// offline. [fromBudget] marks it as leftover budget money, see
+  /// [leftToMove].
   Future<void> addMoney(
     SavingsGoal goal, {
     required int amountMinor,
     required DateTime date,
     String note = '',
+    bool fromBudget = false,
   }) async {
     if (!goal.isActive) {
       throw SavingsException(
@@ -555,9 +558,22 @@ class SavingsProvider extends ChangeNotifier {
       amountMinor,
       date,
       note,
+      fromBudget: fromBudget,
     );
     await _requireRepository().addEntry(entry);
     await _afterLocalChange(goalId: goal.id, upload: true);
+  }
+
+  /// How much of [budget], the leftover monthly budgets of [scope], is not
+  /// in one of that scope's goals yet. Never negative, even when correcting
+  /// an old expense left less over than was already moved.
+  Future<int> leftToMove(DataScope scope, BudgetSavings budget) async {
+    final repository = _repository;
+    if (repository == null) return 0;
+    final moved = await repository.movedFromBudget(
+      householdId: scope.householdId,
+    );
+    return max(0, budget.totalMinor - moved);
   }
 
   /// Takes [amountMinor] out of [goal] (back to available money for
@@ -612,8 +628,9 @@ class SavingsProvider extends ChangeNotifier {
     SavingsEntryType type,
     int amountMinor,
     DateTime date,
-    String note,
-  ) {
+    String note, {
+    bool fromBudget = false,
+  }) {
     _validateAmount(amountMinor);
     final now = _clock();
     if (PeriodUtils.dateOnly(date).isAfter(PeriodUtils.dateOnly(now))) {
@@ -627,7 +644,7 @@ class SavingsProvider extends ChangeNotifier {
         ? now
         : DateTime(date.year, date.month, date.day, 12);
     return SavingsEntry(
-      id: _uuid.v4(),
+      id: '${fromBudget ? SavingsEntry.budgetIdPrefix : ''}${_uuid.v4()}',
       goalId: goal.id,
       type: type,
       amountMinor: amountMinor,

@@ -209,6 +209,9 @@ class InMemoryBudgetRepository implements BudgetRepository {
   final List<BudgetTarget> targets = [];
   final List<CategoryBudget> categoryBudgets = [];
 
+  /// When targets are recorded as set; the current time by default.
+  DateTime? targetSetAt;
+
   @override
   Future<List<BudgetTarget>> getTargetVersions(
     BudgetPeriod period, {
@@ -240,7 +243,7 @@ class InMemoryBudgetRepository implements BudgetRepository {
         period: period,
         amountMinor: amountMinor,
         effectiveFrom: effectiveFrom,
-        updatedAt: DateTime.now(),
+        updatedAt: targetSetAt ?? DateTime.now(),
         householdId: scope.householdId,
         updatedBy: updatedBy,
       ),
@@ -604,6 +607,17 @@ class InMemorySavingsRepository implements SavingsRepository {
   Future<List<SavingsEntry>> getEntries(String goalId) async =>
       entries.where((e) => e.goalId == goalId).toList()
         ..sort((a, b) => b.date.compareTo(a.date));
+
+  @override
+  Future<int> movedFromBudget({String? householdId}) async {
+    final ids = {
+      for (final g in goals)
+        if (!g.isShared && g.householdId == householdId) g.id,
+    };
+    return entries
+        .where((e) => e.isFromBudget && ids.contains(e.goalId))
+        .fold<int>(0, (s, e) => s + e.amountMinor);
+  }
 
   @override
   Future<void> insertGoal(SavingsGoal goal, {bool synced = false}) async {

@@ -18,6 +18,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Goals are below the summaries, so the list may have to be scrolled
+  /// before the goal is built.
+  Future<void> openGoal(WidgetTester tester, String id) async {
+    final goal = find.byKey(Key('savingsGoal-$id'));
+    await tester.dragUntilVisible(
+      goal,
+      find.byKey(const PageStorageKey('savingsTab-personal')),
+      const Offset(0, -150),
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, goal);
+  }
+
   TestHarness harness() => TestHarness(
     withSavings: true,
     transactions: [
@@ -83,7 +96,7 @@ void main() {
     );
     expect(textOf(tester, 'personalSavedText'), 'AED 0.00');
     final goalId = app.savings!.goals.single.id;
-    await tapVisible(tester, find.byKey(Key('savingsGoal-$goalId')));
+    await openGoal(tester, goalId);
 
     // Add 300.
     await tapVisible(tester, find.byKey(const Key('goalAddMoney')));
@@ -109,6 +122,12 @@ void main() {
 
     // Back to the dashboard: 800 - 200 saved = 600 available.
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    // The list is still scrolled to the goal; the totals are at its top.
+    await tester.drag(
+      find.byKey(const PageStorageKey('savingsTab-personal')),
+      const Offset(0, 1000),
+    );
     await tester.pumpAndSettle();
     expect(textOf(tester, 'totalSavedText'), 'AED 200.00');
     await tester.pageBack();
@@ -144,7 +163,7 @@ void main() {
         matching: find.text('View all'),
       ),
     );
-    await tapVisible(tester, find.byKey(Key('savingsGoal-$goalId')));
+    await openGoal(tester, goalId);
 
     // Pause: adding money is disabled.
     await tapVisible(tester, find.byKey(const Key('goalMenu')));

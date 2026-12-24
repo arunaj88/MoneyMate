@@ -22,8 +22,9 @@ enum ReportRangePreset {
   thisWeek('This week'),
   thisMonth('This month'),
 
-  /// The current monthly budget period of the report's scope (personal or
-  /// household), which starts on that budget's own start day.
+  /// A monthly budget period of the report's scope (personal or household),
+  /// which starts on that budget's own start day: the current one, or an
+  /// earlier one chosen with [ReportProvider.selectBudgetMonth].
   budgetMonth('Budget month'),
   lastMonth('Last month'),
   last3Months('Last 3 months'),
@@ -49,11 +50,15 @@ class ReportData {
     this.allocation = const BudgetAllocationTotals(),
     this.scope = const ScopeFilter.personal(),
     this.budgetMonthStartDay,
+    this.isCurrentBudgetMonth = false,
   });
 
-  /// Set when the range is the current monthly budget period: the day of
-  /// the month that budget starts on.
+  /// Set when the range is a monthly budget period: the day of the month
+  /// that budget starts on.
   final int? budgetMonthStartDay;
+
+  /// Whether that period is the running one rather than an earlier one.
+  final bool isCurrentBudgetMonth;
 
   bool get isBudgetMonth => budgetMonthStartDay != null;
 
@@ -119,6 +124,9 @@ class ReportProvider extends ChangeNotifier {
   static const int weeksShown = 8;
   static const int monthsShown = 6;
 
+  /// How many budget months can be chosen, the current one included.
+  static const int budgetMonthsShown = 24;
+
   final TransactionRepository _repository;
   final DateTime Function() _clock;
   final TransactionHistorySource? _history;
@@ -141,6 +149,7 @@ class ReportProvider extends ChangeNotifier {
 
   int _firstDayOfWeek = DateTime.monday;
   int _monthlyStartDay = BudgetCycle.defaultStartDay;
+  int _budgetMonthsBack = 0;
   Map<String, CategoryModel> _categories = const {};
 
   ReportRangePreset get preset => _preset;
@@ -151,6 +160,18 @@ class ReportProvider extends ChangeNotifier {
 
   /// Set when older cloud transactions could not be included.
   String? get historyNote => _historyNote;
+
+  /// Which budget month the "Budget month" report shows: 0 is the current
+  /// one, 1 the one before it, and so on.
+  int get budgetMonthsBack => _budgetMonthsBack;
+
+  /// The budget months that can be chosen, newest first; the index is the
+  /// value for [selectBudgetMonth].
+  List<DateRange> get budgetMonths => PeriodUtils.lastMonthlyCycles(
+    _clock(),
+    budgetMonthsShown,
+    startDay: _monthlyStartDay,
+  ).reversed.toList(growable: false);
 
   String get rangeLabel {
     final f = DateFormat('d MMM yyyy');
@@ -203,7 +224,7 @@ class ReportProvider extends ChangeNotifier {
       case ReportRangePreset.thisMonth:
         return PeriodUtils.monthRange(now);
       case ReportRangePreset.budgetMonth:
-        return PeriodUtils.monthlyCycleRange(now, startDay: _monthlyStartDay);
+        return budgetMonths[_budgetMonthsBack];
       case ReportRangePreset.lastMonth:
         return PeriodUtils.monthRange(DateTime(now.year, now.month - 1));
       case ReportRangePreset.last3Months:
@@ -219,8 +240,23 @@ class ReportProvider extends ChangeNotifier {
 
   Future<void> selectPreset(ReportRangePreset preset) async {
     if (preset == ReportRangePreset.custom) return;
+    _budgetMonthsBack = 0;
     _preset = preset;
     _range = _rangeForPreset(preset);
+    await refresh();
+  }
+
+  /// Shows the budget month [monthsBack] months before the current one.
+  Future<void> selectBudgetMonth(int monthsBack) async {
+    RangeError.checkValueInInterval(
+      monthsBack,
+      0,
+      budgetMonthsShown - 1,
+      'monthsBack',
+    );
+    _budgetMonthsBack = monthsBack;
+    _preset = ReportRangePreset.budgetMonth;
+    _range = _rangeForPreset(_preset);
     await refresh();
   }
 
@@ -314,6 +350,8 @@ class ReportProvider extends ChangeNotifier {
         budgetMonthStartDay: _preset == ReportRangePreset.budgetMonth
             ? _monthlyStartDay
             : null,
+        isCurrentBudgetMonth:
+            _preset == ReportRangePreset.budgetMonth && _budgetMonthsBack == 0,
       );
     } catch (e) {
       if (token != _loadToken) return;

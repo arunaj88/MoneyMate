@@ -419,6 +419,13 @@ class SavingsEntry {
     this.isPending = false,
   }) : assert(amountMinor > 0, 'Amount must be greater than zero');
 
+  /// Start of the ID of a contribution moved from leftover budget money.
+  ///
+  /// The mark is part of the ID so that it reaches every device, backup and
+  /// household member with the entry itself, app versions without this
+  /// feature included.
+  static const String budgetIdPrefix = 'budget-';
+
   final String id;
   final String goalId;
   final SavingsEntryType type;
@@ -438,6 +445,9 @@ class SavingsEntry {
   final bool isPending;
 
   bool get isDeposit => type == SavingsEntryType.deposit;
+
+  /// Whether this contribution was moved from leftover budget money.
+  bool get isFromBudget => isDeposit && id.startsWith(budgetIdPrefix);
 
   /// Positive for deposits, negative for withdrawals.
   int get signedMinor => isDeposit ? amountMinor : -amountMinor;

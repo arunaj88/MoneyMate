@@ -32,6 +32,7 @@ class BudgetSet {
     required this.weeklyHistory,
     required this.monthlyHistory,
     required this.categoryStatuses,
+    this.monthlyTotals = const [],
     this.monthlyStartDay = BudgetCycle.defaultStartDay,
   });
 
@@ -44,6 +45,10 @@ class BudgetSet {
   /// Most recent period first.
   final List<BudgetStatus> weeklyHistory;
   final List<BudgetStatus> monthlyHistory;
+
+  /// Income and all expenses (whichever budget they count toward) of the
+  /// same months as [monthlyHistory].
+  final List<PeriodTotals> monthlyTotals;
   final List<CategoryBudgetStatus> categoryStatuses;
 
   BudgetStatus get weekly => weeklyHistory.first;
@@ -57,7 +62,8 @@ class BudgetSet {
 /// counts only toward that budget of its own scope, never both. Expenses
 /// recorded before allocation existed are unallocated and keep counting
 /// toward both, as they always did, so historical figures never change.
-/// Income never counts.
+/// Income never counts toward a budget; what is left of it after a budget
+/// month is that month's [BudgetSavings].
 ///
 /// Monthly category budgets are the exception: they count every expense of
 /// the category in the budget month, whichever budget it is allocated to,
@@ -107,6 +113,7 @@ class BudgetProvider extends ChangeNotifier {
   Object? _dependencyKey;
   int _dataVersion = 0;
   int _localChangeVersion = 0;
+  int _revision = 0;
 
   int _firstDayOfWeek = DateTime.monday;
   bool _budgetAlertsEnabled = true;
@@ -126,6 +133,10 @@ class BudgetProvider extends ChangeNotifier {
 
   /// Increases on every budget change made on this device (sync trigger).
   int get localChangeVersion => _localChangeVersion;
+
+  /// Increases whenever budgets were recalculated; figures loaded on demand
+  /// ([loadSavings]) are out of date once it changes.
+  int get revision => _revision;
 
   /// The household whose shared budgets are available, if any.
   String? get householdId => _householdId;
@@ -230,6 +241,7 @@ class BudgetProvider extends ChangeNotifier {
       if (token != _loadToken) return;
       _sets = Map.unmodifiable(sets);
       _hasLoaded = true;
+      _revision++;
       await _evaluateAlerts();
     } catch (e) {
       if (token != _loadToken) return;
@@ -276,6 +288,7 @@ class BudgetProvider extends ChangeNotifier {
         countedToward: BudgetPeriod.monthly,
       ),
       _budgets.getCategoryBudgets(scope: scope),
+      _transactions.totalsForRanges(months, scope: spending),
     ]);
     // Historical periods older than the local window include the cloud
     // copies of transactions removed from this device.
@@ -343,6 +356,10 @@ class BudgetProvider extends ChangeNotifier {
         monthTotals,
         monthlyVersions,
       ),
+      monthlyTotals: HistoricalTotals.addToPeriods(
+        results[5] as List<PeriodTotals>,
+        older,
+      ).reversed.toList(growable: false),
       categoryStatuses: List.unmodifiable(categoryStatuses),
       monthlyStartDay: startDay,
     );
@@ -360,6 +377,15 @@ class BudgetProvider extends ChangeNotifier {
     ScopeFilter scope,
     DateTime start,
   ) async {
+    return await _tryOlderTransactions(scope, start) ?? const [];
+  }
+
+  /// Cloud-only transactions since [start], or null when they exist but
+  /// could not be read (offline).
+  Future<List<TransactionModel>?> _tryOlderTransactions(
+    ScopeFilter scope,
+    DateTime start,
+  ) async {
     final history = _history;
     if (history == null || !history.isAvailable) return const [];
     try {
@@ -372,8 +398,43 @@ class BudgetProvider extends ChangeNotifier {
     } catch (e) {
       // Offline: history shows locally stored spending only.
       debugPrint('Budget history without cloud records: $e');
-      return const [];
+      return null;
     }
+  }
+
+  // ---------------------------------------------------------------- savings
+
+  /// What was left of [scope]'s income in every finished budget month since
+  /// its first target.
+  ///
+  /// Loaded on demand rather than with [refresh]: it covers the whole
+  /// history, whose older part has to be read from the cloud.
+  Future<BudgetSavings> loadSavings(DataScope scope) async {
+    final startDay = await _budgets.getMonthlyStartDay(scope: scope);
+    final versions = await _budgets.getTargetVersions(
+      BudgetPeriod.monthly,
+      scope: scope,
+    );
+    final months = BudgetCalculator.finishedMonths(
+      versions,
+      _clock(),
+      startDay: startDay,
+    );
+    if (months.isEmpty) return const BudgetSavings(months: []);
+
+    final spending = _spendingOf(scope);
+    final local = await _transactions.totalsForRanges(months, scope: spending);
+    final older = await _tryOlderTransactions(spending, months.first.start);
+    final totals = HistoricalTotals.addToPeriods(local, older ?? const []);
+    return BudgetSavings(
+      months: List.unmodifiable(
+        totals.reversed.where(
+          (t) =>
+              (BudgetCalculator.monthlyTargetFor(versions, t.range) ?? 0) > 0,
+        ),
+      ),
+      isComplete: older != null,
+    );
   }
 
   /// Builds statuses newest first from chronologically ordered [totals].

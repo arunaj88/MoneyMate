@@ -531,7 +531,11 @@ class _History extends StatelessWidget {
                 ),
               ),
               title: Text(
-                e.note.isNotEmpty ? e.note : e.type.label,
+                e.note.isNotEmpty
+                    ? e.note
+                    : e.isFromBudget
+                    ? 'Left over from budget'
+                    : e.type.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

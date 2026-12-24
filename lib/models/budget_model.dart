@@ -1,4 +1,5 @@
 import 'package:money_mate/core/utils/date_range.dart';
+import 'package:money_mate/models/report_models.dart';
 
 /// Length of a budget period.
 enum BudgetPeriod {
@@ -260,6 +261,32 @@ class BudgetStatus {
   /// Progress clamped to 0..1 for progress bars.
   double get progress =>
       usagePercent == null ? 0 : (usagePercent! / 100).clamp(0.0, 1.0);
+}
+
+/// The money left over at the end of every finished budget month of one
+/// scope: its income minus all of its expenses, as in the "Budget month"
+/// report. The budget target itself plays no part.
+///
+/// Derived from transactions, never stored: correcting an old transaction or
+/// changing the monthly start day corrects the savings too, and every device
+/// of a household arrives at the same figures. It changes no balance until
+/// the user moves it into a savings goal (see `SavingsEntry.isFromBudget`).
+class BudgetSavings {
+  const BudgetSavings({required this.months, this.isComplete = true});
+
+  /// Finished budget months that had a target, newest first.
+  final List<PeriodTotals> months;
+
+  /// False when older transactions kept only in the cloud could not be read
+  /// (offline), so earlier months may be wrong.
+  final bool isComplete;
+
+  /// The amount [month] added: what was left of its income, or zero when
+  /// more was spent. Overspending never reduces what other months saved.
+  static int savedIn(PeriodTotals month) =>
+      month.netMinor > 0 ? month.netMinor : 0;
+
+  int get totalMinor => months.fold(0, (sum, m) => sum + savedIn(m));
 }
 
 /// A category budget combined with the spending in the current period.

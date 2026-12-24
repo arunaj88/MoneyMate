@@ -25,6 +25,11 @@ abstract class SavingsRepository {
   /// [goalId]'s history, newest first.
   Future<List<SavingsEntry>> getEntries(String goalId);
 
+  /// Leftover budget money moved into existing goals: the personal ones, or
+  /// those of [householdId] (see [SavingsEntry.isFromBudget]). Deleting the
+  /// entry or its goal takes it out again.
+  Future<int> movedFromBudget({String? householdId});
+
   /// Stores a personal or household goal for upload, or a shared goal that
   /// the cloud already confirmed ([synced]).
   Future<void> insertGoal(SavingsGoal goal, {bool synced = false});
@@ -197,6 +202,26 @@ class SqliteSavingsRepository
       }
     }
     return entries;
+  }
+
+  @override
+  Future<int> movedFromBudget({String? householdId}) async {
+    const prefix = SavingsEntry.budgetIdPrefix;
+    final rows = await _db.rawQuery(
+      'SELECT COALESCE(SUM(e.amount_minor), 0) AS moved '
+      'FROM ${Tables.savingsEntries} e '
+      'JOIN ${Tables.savingsGoals} g ON g.id = e.goal_id '
+      "WHERE e.type = 'deposit' AND substr(e.id, 1, ${prefix.length}) = ? "
+      "AND g.ownership = ? AND COALESCE(g.household_id, '') = ?",
+      [
+        prefix,
+        householdId == null
+            ? SavingsOwnership.personal.name
+            : SavingsOwnership.household.name,
+        householdId ?? '',
+      ],
+    );
+    return (rows.first['moved'] as int?) ?? 0;
   }
 
   static Future<int> _balance(DatabaseExecutor db, String goalId) async {

@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:money_mate/core/theme/app_theme.dart';
 import 'package:money_mate/core/utils/money.dart';
 import 'package:money_mate/models/savings_model.dart';
+import 'package:money_mate/models/scope_models.dart';
+import 'package:money_mate/providers/budget_provider.dart';
 import 'package:money_mate/providers/savings_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
 import 'package:money_mate/providers/sync_provider.dart';
@@ -11,10 +13,12 @@ import 'package:money_mate/shared/widgets/app_card.dart';
 import 'package:money_mate/shared/widgets/state_views.dart';
 import 'package:money_mate/features/household/widgets/household_widgets.dart';
 import 'package:money_mate/features/savings/savings_actions.dart';
+import 'package:money_mate/features/savings/widgets/budget_savings_card.dart';
 import 'package:money_mate/features/savings/widgets/savings_widgets.dart';
 import 'package:money_mate/features/savings/widgets/shared_goal_widgets.dart';
 
-/// All savings goals, in three tabs: Personal, Household and Shared.
+/// All savings goals, in three tabs: Personal, Household and Shared. The
+/// first two also show what was left of their finished monthly budgets.
 class SavingsScreen extends StatefulWidget {
   const SavingsScreen({
     super.key,
@@ -54,8 +58,10 @@ class _SavingsScreenState extends State<SavingsScreen>
   Future<void> _refresh() async {
     final savings = context.read<SavingsProvider>();
     final sync = context.read<SyncProvider>();
+    final budgets = context.read<BudgetProvider>();
     if (sync.phase != SyncPhase.unavailable) await sync.syncNow();
     await savings.load();
+    await budgets.refresh();
     await savings.refreshReceivedInvitations();
   }
 
@@ -127,6 +133,15 @@ class _GoalsTab extends StatelessWidget {
     final savings = context.watch<SavingsProvider>();
     final goals = savings.goalsOf(ownership);
     final theme = Theme.of(context);
+    final householdId = context.select<BudgetProvider, String?>(
+      (b) => b.householdId,
+    );
+    final budgetScope = switch (ownership) {
+      SavingsOwnership.personal => const DataScope.personal(),
+      SavingsOwnership.household when householdId != null =>
+        DataScope.household(householdId),
+      _ => null,
+    };
 
     final Widget? blocker = switch (ownership) {
       SavingsOwnership.household when !savings.hasHousehold => EmptyState(
@@ -169,6 +184,10 @@ class _GoalsTab extends StatelessWidget {
         if (blocker != null)
           blocker
         else ...[
+          if (budgetScope != null) ...[
+            BudgetSavingsCard(scope: budgetScope),
+            const SizedBox(height: Spacing.md),
+          ],
           _TypeSummary(ownership: ownership),
           if (ownership == SavingsOwnership.shared) ...[
             const SizedBox(height: Spacing.md),

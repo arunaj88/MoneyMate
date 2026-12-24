@@ -11,6 +11,7 @@ import 'package:money_mate/shared/widgets/charts.dart';
 import 'package:money_mate/shared/widgets/state_views.dart';
 import 'package:money_mate/features/household/widgets/household_widgets.dart';
 import 'package:money_mate/features/reports/screens/category_transactions_screen.dart';
+import 'package:money_mate/features/reports/widgets/budget_month_selector.dart';
 import 'package:money_mate/features/reports/widgets/report_cards.dart';
 
 /// Analytics: charts, category breakdown, savings and comparisons.
@@ -110,6 +111,16 @@ class ReportsScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (report.preset == ReportRangePreset.budgetMonth)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(
+                  Spacing.sm,
+                  Spacing.sm,
+                  Spacing.sm,
+                  0,
+                ),
+                child: BudgetMonthSelector(),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 Spacing.lg,

@@ -14,6 +14,7 @@ import 'package:money_mate/providers/household_provider.dart';
 import 'package:money_mate/providers/loan_provider.dart';
 import 'package:money_mate/providers/reset_provider.dart';
 import 'package:money_mate/models/savings_model.dart';
+import 'package:money_mate/models/scope_models.dart';
 import 'package:money_mate/providers/savings_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
 import 'package:money_mate/providers/sync_provider.dart';
@@ -30,6 +31,7 @@ import 'package:money_mate/features/savings/widgets/savings_widgets.dart';
 import 'package:money_mate/features/settings/reset_app.dart';
 import 'package:money_mate/features/transactions/transaction_actions.dart';
 import 'package:money_mate/features/dashboard/widgets/balance_card.dart';
+import 'package:money_mate/features/dashboard/widgets/budget_month_card.dart';
 import 'package:money_mate/features/dashboard/widgets/budget_overview_card.dart';
 
 /// Home screen with balance, summaries, budgets and recent activity.
@@ -244,6 +246,15 @@ class _DashboardContent extends StatelessWidget {
         monthExpenseMinor: data.month.expenseMinor,
         formatter: formatter,
       ),
+      if (data.scope.householdId case final household? when shared)
+        BudgetMonthCard(
+          scope: DataScope.household(household),
+          formatter: formatter,
+          onOpenBudget: () => onNavigate(2),
+          onOpenSavings: showSavings
+              ? () => openSavingsScreen(context, ownership: ownership)
+              : null,
+        ),
       Row(
         children: [
           Expanded(

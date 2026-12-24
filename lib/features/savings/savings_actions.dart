@@ -44,12 +44,14 @@ Future<void> openGoalDetailsById(BuildContext context, String goalId) =>
 
 /// Asks for a contribution ([SavingsEntryType.deposit]) or withdrawal and
 /// records it. [goal] preselects the goal; otherwise the user picks one of
-/// the goals of [ownership].
+/// the goals of [ownership]. With [budgetLeftoverMinor] the contribution
+/// moves leftover budget money, at most that much.
 Future<void> showMoneySheet(
   BuildContext context, {
   required SavingsEntryType type,
   SavingsGoal? goal,
   SavingsOwnership? ownership,
+  int? budgetLeftoverMinor,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -58,6 +60,7 @@ Future<void> showMoneySheet(
   builder: (_) => MoneyEntrySheet(
     type: type,
     initialGoal: goal,
+    budgetLeftoverMinor: budgetLeftoverMinor,
     ownership: ownership ?? goal?.ownership ?? SavingsOwnership.personal,
   ),
 );

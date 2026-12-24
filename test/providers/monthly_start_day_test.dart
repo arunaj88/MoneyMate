@@ -319,6 +319,37 @@ void main() {
       expect(report.data!.range, report.range);
     });
 
+    test('earlier budget months can be chosen', () async {
+      await budgets.setMonthlyStartDay(15);
+      await sync();
+      await report.selectBudgetMonth(1);
+      expect(report.preset, ReportRangePreset.budgetMonth);
+      expect(
+        report.data!.range,
+        DateRange(DateTime(2026, 10, 15), DateTime(2026, 11, 15)),
+      );
+      expect(report.data!.isCurrentBudgetMonth, isFalse);
+      // Same period and figure as the budget history.
+      final previous = set(personal).monthlyHistory[1];
+      expect(report.data!.range, previous.range);
+      expect(report.data!.allocation.monthlyMinor, previous.spentMinor);
+
+      // It stays one month back when the start day changes.
+      await budgets.setMonthlyStartDay(25);
+      await sync();
+      expect(
+        report.data!.range,
+        DateRange(DateTime(2026, 10, 25), DateTime(2026, 11, 25)),
+      );
+
+      // Choosing "Budget month" again goes back to the current one.
+      await report.selectPreset(ReportRangePreset.budgetMonth);
+      expect(report.budgetMonthsBack, 0);
+      expect(report.data!.isCurrentBudgetMonth, isTrue);
+      expect(report.data!.range, report.budgetMonths.first);
+      expect(() => report.selectBudgetMonth(-1), throwsRangeError);
+    });
+
     test('"This month" stays the calendar month', () async {
       await budgets.setMonthlyStartDay(15);
       await sync();

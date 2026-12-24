@@ -70,6 +70,38 @@ void main() {
     expect((await repo.getEntries('g')).map((e) => e.id), hasLength(3));
   });
 
+  test('counts leftover budget money moved into goals, per scope', () async {
+    const prefix = SavingsEntry.budgetIdPrefix;
+    await repo.insertGoal(newGoal('g'));
+    await repo.insertGoal(
+      SavingsGoal(
+        id: 'h',
+        name: 'Home',
+        purpose: SavingsPurpose.trip,
+        targetMinor: 100000,
+        createdAt: _t0,
+        updatedAt: _t0,
+        ownership: SavingsOwnership.household,
+        householdId: 'house-1',
+      ),
+    );
+    await repo.addEntry(entry('${prefix}1', 'g', 30000));
+    await repo.addEntry(entry('${prefix}2', 'g', 5000));
+    await repo.addEntry(entry('plain', 'g', 700));
+    await repo.addEntry(entry('${prefix}3', 'h', 2000));
+    // Withdrawing returns money to the balance, not to the leftover.
+    await repo.addEntry(entry('w', 'g', 1000, deposit: false));
+
+    expect(await repo.movedFromBudget(), 35000);
+    expect(await repo.movedFromBudget(householdId: 'house-1'), 2000);
+    expect(await repo.movedFromBudget(householdId: 'other'), 0);
+
+    await repo.deleteEntry('${prefix}2', _t0);
+    expect(await repo.movedFromBudget(), 30000);
+    await repo.deleteGoal('g', _t0);
+    expect(await repo.movedFromBudget(), 0);
+  });
+
   test('a withdrawal can never exceed the goal balance', () async {
     await repo.insertGoal(newGoal('g'));
     await repo.addEntry(entry('e1', 'g', 1000));

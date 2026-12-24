@@ -170,8 +170,9 @@ class BudgetAllocationCard extends StatelessWidget {
             ),
             const SizedBox(height: Spacing.xs),
             Text(
-              'This range is the current monthly budget period, starting on '
-              'the ${PeriodUtils.ordinal(data.budgetMonthStartDay!)}.',
+              'This range is ${data.isCurrentBudgetMonth ? 'the current' : 'a past'} '
+              'monthly budget period, starting on the '
+              '${PeriodUtils.ordinal(data.budgetMonthStartDay!)}.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

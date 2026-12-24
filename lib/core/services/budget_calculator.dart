@@ -80,6 +80,45 @@ class BudgetCalculator {
     return targetFor(versions, lastDay);
   }
 
+  /// Every finished monthly budget period since the first of [versions] was
+  /// set, oldest first. The period containing [now] is still running and is
+  /// not included.
+  ///
+  /// A target takes effect at the start of the period it is set in, so once
+  /// the start day changes it can reach back into a period that was already
+  /// over when it was set. Nobody was budgeting then and its expenses were
+  /// mostly not recorded, so that period is left out rather than counted as
+  /// almost entirely unspent.
+  static List<DateRange> finishedMonths(
+    List<BudgetTarget> versions,
+    DateTime now, {
+    int startDay = BudgetCycle.defaultStartDay,
+  }) {
+    if (versions.isEmpty) return const [];
+    DateTime first(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
+    final earliest = versions.map((v) => v.effectiveFrom).reduce(first);
+    final firstSetAt = versions.map((v) => v.updatedAt).reduce(first);
+    final start = PeriodUtils.monthlyCycleRange(
+      earliest,
+      startDay: startDay,
+    ).start;
+    final current = PeriodUtils.monthlyCycleRange(
+      now,
+      startDay: startDay,
+    ).start;
+    final count =
+        (current.year - start.year) * 12 + current.month - start.month;
+    if (count <= 0) return const [];
+    return [
+      for (final range in PeriodUtils.lastMonthlyCycles(
+        now,
+        count + 1,
+        startDay: startDay,
+      ).take(count))
+        if (range.end.isAfter(firstSetAt)) range,
+    ];
+  }
+
   /// Daily amount that can still be spent to stay on budget, including today.
   static int? dailyAllowance(BudgetStatus status, DateTime today) {
     if (!status.hasTarget || status.remainingMinor == null) return null;
