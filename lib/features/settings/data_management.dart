@@ -15,6 +15,7 @@ import 'package:money_mate/providers/settings_provider.dart';
 import 'package:money_mate/providers/transaction_provider.dart';
 import 'package:money_mate/providers/transaction_scope_provider.dart';
 import 'package:money_mate/shared/widgets/dialogs.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
 
 enum _ExportTarget { save, share }
 
@@ -315,9 +316,8 @@ class _TransactionsExportSheetState extends State<_TransactionsExportSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (householdName != null) ...[
-                  SegmentedButton<ViewScope>(
+                  PillSwitch<ViewScope>(
                     key: const Key('exportScopeSelector'),
-                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(
                         value: ViewScope.personal,
@@ -330,8 +330,8 @@ class _TransactionsExportSheetState extends State<_TransactionsExportSheet> {
                         icon: Icon(Icons.group_outlined),
                       ),
                     ],
-                    selected: {_view},
-                    onSelectionChanged: (s) => setState(() => _view = s.first),
+                    selected: _view,
+                    onChanged: (s) => setState(() => _view = s),
                   ),
                   const SizedBox(height: Spacing.sm),
                 ],

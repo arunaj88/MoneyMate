@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_mate/models/budget_model.dart';
 import 'package:money_mate/models/transaction_model.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
 
 import '../helpers/app_harness.dart';
 import '../helpers/fake_household_service.dart';
@@ -23,7 +24,7 @@ void main() {
   );
 
   bool sharedSegmentEnabled(WidgetTester tester) {
-    final selector = tester.widget<SegmentedButton<TransactionScope>>(
+    final selector = tester.widget<PillSwitch<TransactionScope>>(
       find.byKey(const Key('scopeSelector')),
     );
     return selector.segments

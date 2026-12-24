@@ -15,6 +15,7 @@ import 'package:money_mate/providers/savings_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
 import 'package:money_mate/shared/widgets/dialogs.dart';
 import 'package:money_mate/features/savings/widgets/savings_widgets.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Bottom sheet that moves money into a goal (Add money) or back out of it
 /// (Withdraw money). With [budgetLeftoverMinor] it moves leftover budget
@@ -358,13 +359,11 @@ class _MoneyEntrySheetState extends State<MoneyEntrySheet> {
                   },
                 ),
                 const SizedBox(height: Spacing.md),
-                ListTile(
+                FieldTile(
                   key: const Key('moneyDateField'),
-                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.calendar_today_rounded),
                   title: const Text('Date'),
                   subtitle: Text(DateFormat('EEEE, d MMMM yyyy').format(_date)),
-                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: _pickDate,
                 ),
                 TextFormField(

@@ -45,6 +45,8 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Full width, so it is centred in left-aligned cards too.
+          const SizedBox(width: double.infinity),
           Container(
             padding: EdgeInsets.all(compact ? 14 : 20),
             decoration: BoxDecoration(

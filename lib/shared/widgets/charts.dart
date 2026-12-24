@@ -72,7 +72,7 @@ class SimpleBarChart extends StatelessWidget {
         ? 6.0
         : items.length > 10
         ? 10.0
-        : 18.0;
+        : 26.0;
 
     return SizedBox(
       height: height,
@@ -86,9 +86,8 @@ class SimpleBarChart extends StatelessWidget {
             drawVerticalLine: false,
             horizontalInterval: maxY / 4,
             getDrawingHorizontalLine: (_) => FlLine(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
               strokeWidth: 1,
-              dashArray: [4, 4],
             ),
           ),
           borderData: FlBorderData(show: false),
@@ -104,7 +103,9 @@ class SimpleBarChart extends StatelessWidget {
                   meta: meta,
                   child: Text(
                     CurrencyFormatter.axis(value),
-                    style: theme.textTheme.labelSmall,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
@@ -173,12 +174,7 @@ class SimpleBarChart extends StatelessWidget {
                     width: barWidth,
                     color: _barColor(context, i, barColor),
                     borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(barWidth / 2),
-                    ),
-                    backDrawRodData: BackgroundBarChartRodData(
-                      show: true,
-                      toY: maxY,
-                      color: barColor.withValues(alpha: 0.06),
+                      top: Radius.circular(barWidth / 3),
                     ),
                   ),
                 ],
@@ -198,7 +194,7 @@ class SimpleBarChart extends StatelessWidget {
           : context.finance.income;
     }
     if (highlightIndex == null) return base;
-    return i == highlightIndex ? base : base.withValues(alpha: 0.45);
+    return i == highlightIndex ? base : base.withValues(alpha: 0.28);
   }
 }
 
@@ -237,9 +233,8 @@ class IncomeExpenseChart extends StatelessWidget {
             drawVerticalLine: false,
             horizontalInterval: maxY / 4,
             getDrawingHorizontalLine: (_) => FlLine(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
               strokeWidth: 1,
-              dashArray: [4, 4],
             ),
           ),
           borderData: FlBorderData(show: false),
@@ -255,7 +250,9 @@ class IncomeExpenseChart extends StatelessWidget {
                   meta: meta,
                   child: Text(
                     CurrencyFormatter.axis(value),
-                    style: theme.textTheme.labelSmall,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
@@ -362,9 +359,8 @@ class DailyLineChart extends StatelessWidget {
             drawVerticalLine: false,
             horizontalInterval: maxY / 4,
             getDrawingHorizontalLine: (_) => FlLine(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
               strokeWidth: 1,
-              dashArray: [4, 4],
             ),
           ),
           borderData: FlBorderData(show: false),
@@ -380,7 +376,9 @@ class DailyLineChart extends StatelessWidget {
                   meta: meta,
                   child: Text(
                     CurrencyFormatter.axis(value),
-                    style: theme.textTheme.labelSmall,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
@@ -498,8 +496,8 @@ class _CategoryDonutChartState extends State<CategoryDonutChart> {
         children: [
           PieChart(
             PieChartData(
-              sectionsSpace: 2,
-              centerSpaceRadius: widget.size * 0.3,
+              sectionsSpace: 3,
+              centerSpaceRadius: widget.size * 0.34,
               startDegreeOffset: -90,
               pieTouchData: PieTouchData(
                 touchCallback: (event, response) {
@@ -520,8 +518,8 @@ class _CategoryDonutChartState extends State<CategoryDonutChart> {
                     value: shares[i].totalMinor.toDouble(),
                     color: shares[i].category.color,
                     radius: i == _touched
-                        ? widget.size * 0.2
-                        : widget.size * 0.16,
+                        ? widget.size * 0.16
+                        : widget.size * 0.12,
                     showTitle: false,
                   ),
               ],
@@ -529,7 +527,7 @@ class _CategoryDonutChartState extends State<CategoryDonutChart> {
             duration: const Duration(milliseconds: 300),
           ),
           Padding(
-            padding: EdgeInsets.all(widget.size * 0.22),
+            padding: EdgeInsets.all(widget.size * 0.2),
             child: FittedBox(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

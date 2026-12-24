@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:money_mate/core/theme/app_theme.dart';
 import 'package:money_mate/providers/auth_provider.dart';
-import 'package:money_mate/shared/widgets/app_logo.dart';
+import 'package:money_mate/shared/widgets/auth_page.dart';
 import 'package:money_mate/shared/widgets/dialogs.dart';
 
 /// Shown instead of the app while the signed-in account's email address is
@@ -109,120 +109,84 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
     final email = auth.user?.email ?? '';
     final error = auth.verificationError;
 
-    return Scaffold(
+    // Existing accounts are let in without an email; until the account is
+    // checked, nothing about an email is shown.
+    final preparing = auth.isPreparingVerification || entering;
+
+    return AuthPage(
       key: const Key('verifyEmailScreen'),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.all(Spacing.sm),
-                child: TextButton.icon(
-                  key: const Key('verifySignOutButton'),
-                  onPressed: busy ? null : auth.signOut,
-                  icon: auth.isRunning(AuthAction.signOut)
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.logout_rounded, size: 18),
-                  label: const Text('Sign out'),
+      title: preparing ? 'One moment' : 'Verify Your Email',
+      subtitle: preparing
+          ? const Text('Checking your account…')
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('We sent a verification link to'),
+                Text(
+                  email,
+                  key: const Key('verifyEmailAddress'),
+                  style: TextStyle(
+                    color: context.finance.onHero,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
+              ],
             ),
-            Expanded(
-              // Existing accounts are let in without an email; until the
-              // account is checked, nothing about an email is shown.
-              child: auth.isPreparingVerification || entering
-                  ? const _Preparing()
-                  : Center(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                          Spacing.xl,
-                          0,
-                          Spacing.xl,
-                          Spacing.xl,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Center(child: AppLogo(size: 64)),
-                              const SizedBox(height: Spacing.lg),
-                              Text(
-                                'Verify Your Email',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: Spacing.sm),
-                              Text(
-                                'We sent a verification link to',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: Spacing.xs),
-                              Text(
-                                email,
-                                key: const Key('verifyEmailAddress'),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: Spacing.xl),
-                              _Steps(scheme: scheme, theme: theme),
-                              const SizedBox(height: Spacing.lg),
-                              if (error != null) ...[
-                                _ErrorLine(message: error),
-                                const SizedBox(height: Spacing.md),
-                              ],
-                              FilledButton(
-                                key: const Key('checkVerifiedButton'),
-                                onPressed: busy ? null : _check,
-                                child: checking
-                                    ? const SizedBox.square(
-                                        dimension: 22,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.5,
-                                        ),
-                                      )
-                                    : const Text("I've verified my email"),
-                              ),
-                              const SizedBox(height: Spacing.md),
-                              _ResendRow(
-                                auth: auth,
-                                busy: busy,
-                                onResend: _resend,
-                              ),
-                              const SizedBox(height: Spacing.sm),
-                              Text(
-                                "Can't find it? Check your spam or junk folder.",
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: Spacing.lg),
-                              TextButton(
-                                key: const Key('useDifferentEmailButton'),
-                                onPressed: busy ? null : _useDifferentEmail,
-                                child: const Text('Use a different email'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-            ),
-          ],
+      action: TextButton.icon(
+        key: const Key('verifySignOutButton'),
+        style: TextButton.styleFrom(
+          foregroundColor: context.finance.onHero,
+          disabledForegroundColor: context.finance.onHeroMuted,
         ),
+        onPressed: busy ? null : auth.signOut,
+        icon: auth.isRunning(AuthAction.signOut)
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.logout_rounded, size: 18),
+        label: const Text('Sign out'),
       ),
+      child: preparing
+          ? const _Preparing()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Steps(scheme: scheme, theme: theme),
+                const SizedBox(height: Spacing.lg),
+                if (error != null) ...[
+                  _ErrorLine(message: error),
+                  const SizedBox(height: Spacing.md),
+                ],
+                FilledButton(
+                  key: const Key('checkVerifiedButton'),
+                  onPressed: busy ? null : _check,
+                  child: checking
+                      ? const SizedBox.square(
+                          dimension: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        )
+                      : const Text("I've verified my email"),
+                ),
+                const SizedBox(height: Spacing.md),
+                _ResendRow(auth: auth, busy: busy, onResend: _resend),
+                const SizedBox(height: Spacing.sm),
+                Text(
+                  "Can't find it? Check your spam or junk folder.",
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: Spacing.lg),
+                TextButton(
+                  key: const Key('useDifferentEmailButton'),
+                  onPressed: busy ? null : _useDifferentEmail,
+                  child: const Text('Use a different email'),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -231,30 +195,17 @@ class _Preparing extends StatelessWidget {
   const _Preparing();
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      key: const Key('verifyPreparing'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const AppLogo(size: 64),
-          const SizedBox(height: Spacing.xl),
-          const SizedBox.square(
-            dimension: 28,
-            child: CircularProgressIndicator(strokeWidth: 3),
-          ),
-          const SizedBox(height: Spacing.lg),
-          Text(
-            'Checking your account…',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => const Padding(
+    key: Key('verifyPreparing'),
+    padding: EdgeInsets.all(Spacing.xxl),
+    child: Center(
+      heightFactor: 1,
+      child: SizedBox.square(
+        dimension: 32,
+        child: CircularProgressIndicator(strokeWidth: 3),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Steps extends StatelessWidget {
@@ -278,7 +229,7 @@ class _Steps extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(Spacing.lg),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        color: scheme.surfaceContainer,
         borderRadius: BorderRadius.circular(Spacing.radiusSm),
       ),
       child: Column(

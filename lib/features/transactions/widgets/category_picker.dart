@@ -69,14 +69,12 @@ class _CategoryCell extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         decoration: BoxDecoration(
           color: selected
-              ? category.color.withValues(alpha: 0.12)
-              : Colors.transparent,
+              ? category.color.withValues(alpha: 0.14)
+              : theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(Spacing.radiusSm),
           border: Border.all(
-            color: selected
-                ? category.color
-                : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-            width: selected ? 1.6 : 1,
+            color: selected ? category.color : Colors.transparent,
+            width: 2,
           ),
         ),
         child: InkWell(

@@ -28,6 +28,9 @@ import 'package:money_mate/features/settings/profile_photo.dart';
 import 'package:money_mate/features/settings/reset_app.dart';
 import 'package:money_mate/features/settings/screens/category_management_screen.dart';
 import 'package:money_mate/features/settings/screens/recurring_screen.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
+import 'package:money_mate/shared/widgets/app_logo.dart';
 
 /// App preferences, notifications, data management and app information.
 class SettingsScreen extends StatelessWidget {
@@ -148,15 +151,20 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Spacing.lg, 0, Spacing.lg, 100),
+        padding: EdgeInsets.fromLTRB(
+          Spacing.lg,
+          0,
+          Spacing.lg,
+          pageBottomPadding(context),
+        ),
         children: [
           const _GroupLabel('Account'),
           _SettingsCard(
             children: [
               ListTile(
                 key: const Key('accountTile'),
-                contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                leading: const AccountAvatar(radius: 24),
+                contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                leading: const AccountAvatar(radius: 28),
                 title: Text(
                   user?.name ?? 'Not signed in',
                   maxLines: 1,
@@ -179,7 +187,7 @@ class SettingsScreen extends StatelessWidget {
               if (canChangePhoto)
                 ListTile(
                   key: const Key('changePhotoTile'),
-                  leading: const Icon(Icons.add_a_photo_outlined),
+                  leading: const IconTile(Icons.add_a_photo_outlined),
                   title: Text(
                     user?.hasPhoto ?? false
                         ? 'Change profile photo'
@@ -196,7 +204,7 @@ class SettingsScreen extends StatelessWidget {
                         dimension: 24,
                         child: CircularProgressIndicator(strokeWidth: 2.5),
                       )
-                    : Icon(
+                    : IconTile(
                         Icons.logout_rounded,
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -217,7 +225,7 @@ class SettingsScreen extends StatelessWidget {
           _SettingsCard(
             children: [
               ListTile(
-                leading: const Icon(Icons.payments_outlined),
+                leading: const IconTile(Icons.payments_outlined),
                 title: const Text('Currency'),
                 subtitle: Text(
                   '${settings.currency.code} · ${settings.currency.name}',
@@ -226,7 +234,7 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => _pickCurrency(context),
               ),
               ListTile(
-                leading: const Icon(Icons.today_outlined),
+                leading: const IconTile(Icons.today_outlined),
                 title: const Text('First day of the week'),
                 subtitle: Text(
                   '${PeriodUtils.weekdayName(settings.firstDayOfWeek)} · used for weekly budgets',
@@ -241,15 +249,21 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.palette_outlined),
+                        IconTile(Icons.palette_outlined),
                         SizedBox(width: 16),
-                        Text('Theme'),
+                        Text(
+                          'Theme',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: Spacing.md),
                     SizedBox(
                       width: double.infinity,
-                      child: SegmentedButton<ThemeMode>(
+                      child: PillSwitch<ThemeMode>(
                         key: const Key('themeSelector'),
                         segments: const [
                           ButtonSegment(
@@ -268,9 +282,8 @@ class SettingsScreen extends StatelessWidget {
                             icon: Icon(Icons.dark_mode_rounded),
                           ),
                         ],
-                        selected: {settings.themeMode},
-                        onSelectionChanged: (s) =>
-                            settings.setThemeMode(s.first),
+                        selected: settings.themeMode,
+                        onChanged: settings.setThemeMode,
                       ),
                     ),
                   ],
@@ -287,7 +300,7 @@ class SettingsScreen extends StatelessWidget {
                 const _NotificationPermissionTile(),
               SwitchListTile(
                 key: const Key('budgetAlertsSwitch'),
-                secondary: const Icon(Icons.notifications_active_outlined),
+                secondary: const IconTile(Icons.notifications_active_outlined),
                 title: const Text('Budget alerts'),
                 subtitle: const Text(
                   'Weekly and monthly targets at 80%, 90% and 100%',
@@ -296,7 +309,7 @@ class SettingsScreen extends StatelessWidget {
                 onChanged: settings.setBudgetAlertsEnabled,
               ),
               SwitchListTile(
-                secondary: const Icon(Icons.donut_small_outlined),
+                secondary: const IconTile(Icons.donut_small_outlined),
                 title: const Text('Category budget alerts'),
                 subtitle: const Text('Alerts for individual category limits'),
                 value: settings.categoryAlertsEnabled,
@@ -305,7 +318,7 @@ class SettingsScreen extends StatelessWidget {
               if (context.select<RecurringProvider, bool>((r) => r.isAvailable))
                 SwitchListTile(
                   key: const Key('recurringNotificationsSwitch'),
-                  secondary: const Icon(Icons.event_repeat_rounded),
+                  secondary: const IconTile(Icons.event_repeat_rounded),
                   title: const Text('Recurring transactions'),
                   subtitle: const Text(
                     'When salary, rent and other repeats are added',
@@ -316,7 +329,7 @@ class SettingsScreen extends StatelessWidget {
               if (notifications.pushSupported && auth.isAuthenticated) ...[
                 SwitchListTile(
                   key: const Key('householdActivitySwitch'),
-                  secondary: const Icon(Icons.groups_outlined),
+                  secondary: const IconTile(Icons.groups_outlined),
                   title: const Text('Household activity'),
                   subtitle: const Text(
                     'Shared transactions by others, and members joining '
@@ -327,7 +340,9 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 SwitchListTile(
                   key: const Key('householdBudgetSwitch'),
-                  secondary: const Icon(Icons.account_balance_wallet_outlined),
+                  secondary: const IconTile(
+                    Icons.account_balance_wallet_outlined,
+                  ),
                   title: const Text('Household budget alerts'),
                   subtitle: const Text(
                     'When a shared budget reaches 80%, 90% or 100% after '
@@ -338,7 +353,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 SwitchListTile(
                   key: const Key('savingsNotificationsSwitch'),
-                  secondary: const Icon(Icons.savings_outlined),
+                  secondary: const IconTile(Icons.savings_outlined),
                   title: const Text('Savings goal updates'),
                   subtitle: const Text(
                     'Contributions to household and shared goals, and goals '
@@ -354,7 +369,7 @@ class SettingsScreen extends StatelessWidget {
           _SettingsCard(
             children: [
               ListTile(
-                leading: const Icon(Icons.category_outlined),
+                leading: const IconTile(Icons.category_outlined),
                 title: const Text('Manage categories'),
                 subtitle: const Text('Add, rename or remove custom categories'),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -367,7 +382,7 @@ class SettingsScreen extends StatelessWidget {
               if (context.select<SavingsProvider, bool>((s) => s.isAvailable))
                 ListTile(
                   key: const Key('savingsTile'),
-                  leading: const Icon(Icons.savings_outlined),
+                  leading: const IconTile(Icons.savings_outlined),
                   title: const Text('Savings goals'),
                   subtitle: const Text('Trips, emergency fund, gold and more'),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -376,7 +391,7 @@ class SettingsScreen extends StatelessWidget {
               if (context.select<LoanProvider, bool>((l) => l.isAvailable))
                 ListTile(
                   key: const Key('lendingTile'),
-                  leading: const Icon(Icons.handshake_outlined),
+                  leading: const IconTile(Icons.handshake_outlined),
                   title: const Text('Money lent'),
                   subtitle: const Text(
                     'Loans you gave, repayments and reminders',
@@ -387,7 +402,7 @@ class SettingsScreen extends StatelessWidget {
               if (context.select<RecurringProvider, bool>((r) => r.isAvailable))
                 ListTile(
                   key: const Key('recurringTile'),
-                  leading: const Icon(Icons.repeat_rounded),
+                  leading: const IconTile(Icons.repeat_rounded),
                   title: const Text('Recurring transactions'),
                   subtitle: const Text('Salary, rent and other repeats'),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -403,19 +418,19 @@ class SettingsScreen extends StatelessWidget {
           _SettingsCard(
             children: [
               ListTile(
-                leading: const Icon(Icons.backup_outlined),
+                leading: const IconTile(Icons.backup_outlined),
                 title: const Text('Back up data'),
                 subtitle: const Text('Export everything to a JSON file'),
                 onTap: data.exportBackup,
               ),
               ListTile(
-                leading: const Icon(Icons.settings_backup_restore_rounded),
+                leading: const IconTile(Icons.settings_backup_restore_rounded),
                 title: const Text('Restore from backup'),
                 subtitle: const Text('Replace current data with a backup file'),
                 onTap: data.restoreBackup,
               ),
               ListTile(
-                leading: const Icon(Icons.table_chart_outlined),
+                leading: const IconTile(Icons.table_chart_outlined),
                 title: const Text('Export transactions (Excel)'),
                 subtitle: const Text(
                   'Formatted sheet for Excel, Google Sheets or Numbers',
@@ -434,24 +449,14 @@ class SettingsScreen extends StatelessWidget {
           _SettingsCard(
             children: [
               ListTile(
-                leading: const Icon(Icons.info_outline_rounded),
+                leading: const IconTile(Icons.info_outline_rounded),
                 title: const Text(AppConstants.appName),
                 subtitle: const Text('Version ${AppConstants.appVersion}'),
                 onTap: () => showAboutDialog(
                   context: context,
                   applicationName: AppConstants.appName,
                   applicationVersion: AppConstants.appVersion,
-                  applicationIcon: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: Theme.of(context).colorScheme.onPrimary,
-                    ),
-                  ),
+                  applicationIcon: const AppLogo(size: 48),
                   children: const [
                     Text(
                       'A private, offline-first expense tracker. Everything '
@@ -462,7 +467,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               const ListTile(
-                leading: Icon(Icons.lock_outline_rounded),
+                leading: IconTile(Icons.lock_outline_rounded),
                 title: Text('Privacy'),
                 subtitle: Text(
                   'Personal transactions, budgets and categories sync only to '
@@ -506,7 +511,7 @@ class _HouseholdTile extends StatelessWidget {
       children: [
         ListTile(
           key: const Key('householdTile'),
-          leading: Icon(
+          leading: IconTile(
             info == null ? Icons.add_home_outlined : Icons.home_rounded,
           ),
           title: Text(title),
@@ -532,7 +537,7 @@ class _SyncCard extends StatelessWidget {
       return const _SettingsCard(
         children: [
           ListTile(
-            leading: Icon(Icons.cloud_off_outlined),
+            leading: IconTile(Icons.cloud_off_outlined),
             title: Text('Cloud sync is not available'),
           ),
         ],
@@ -573,7 +578,7 @@ class _SyncCard extends StatelessWidget {
                   dimension: 24,
                   child: CircularProgressIndicator(strokeWidth: 2.5),
                 )
-              : Icon(
+              : IconTile(
                   icon,
                   color: sync.phase == SyncPhase.error
                       ? theme.colorScheme.error
@@ -587,7 +592,7 @@ class _SyncCard extends StatelessWidget {
           ),
         ),
         ListTile(
-          leading: const Icon(Icons.phone_android_rounded),
+          leading: const IconTile(Icons.phone_android_rounded),
           title: const Text('Stored on this device'),
           subtitle: Text(
             'The latest ${sync.retentionDays > 0 ? sync.retentionDays : 90} '
@@ -631,7 +636,7 @@ class _NotificationPermissionTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
       key: const Key('notificationPermissionTile'),
-      leading: Icon(Icons.notifications_off_outlined, color: scheme.error),
+      leading: IconTile(Icons.notifications_off_outlined, color: scheme.error),
       title: const Text('Notifications are off'),
       subtitle: const Text(
         'Allow them to get budget alerts and household updates',
@@ -660,11 +665,9 @@ class _GroupLabel extends StatelessWidget {
         Spacing.sm,
       ),
       child: Text(
-        text.toUpperCase(),
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: theme.colorScheme.primary,
-          letterSpacing: 1.1,
-          fontWeight: FontWeight.w700,
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );
@@ -683,7 +686,7 @@ class _SettingsCard extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) const Divider(indent: 56),
+            if (i > 0) const Divider(indent: 72, endIndent: Spacing.lg),
             children[i],
           ],
         ],

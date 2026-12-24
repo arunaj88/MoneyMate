@@ -20,6 +20,8 @@ import 'package:money_mate/features/budget/widgets/budget_history_card.dart';
 import 'package:money_mate/features/budget/widgets/budget_target_card.dart';
 import 'package:money_mate/features/budget/widgets/category_budget_sheet.dart';
 import 'package:money_mate/features/budget/widgets/monthly_start_day_sheet.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Weekly and monthly targets, history and category budgets.
 class BudgetScreen extends StatefulWidget {
@@ -100,11 +102,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
             const MonthlyStartDayCard(),
             const SizedBox(height: Spacing.lg),
           ],
-          BudgetTargetCard(
-            status: status,
-            formatter: formatter,
-            onEdit: () => _editTarget(status),
-            onRemove: () => _removeTarget(status),
+          _targetCard(
+            status.hasTarget,
+            BudgetTargetCard(
+              status: status,
+              formatter: formatter,
+              onEdit: () => _editTarget(status),
+              onRemove: () => _removeTarget(status),
+            ),
           ),
           const SizedBox(height: Spacing.lg),
           _CategoryBudgetsCard(
@@ -127,17 +132,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
       body: RefreshIndicator(
         onRefresh: budget.refresh,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             Spacing.lg,
             Spacing.xs,
             Spacing.lg,
-            100,
+            pageBottomPadding(context),
           ),
           children: [
             if (householdId != null) ...[
-              SegmentedButton<DataScope>(
+              PillSwitch<DataScope>(
                 key: const Key('budgetScopeSelector'),
-                showSelectedIcon: false,
                 segments: [
                   const ButtonSegment(
                     value: DataScope.personal(),
@@ -150,8 +154,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     icon: const Icon(Icons.group_outlined),
                   ),
                 ],
-                selected: {budget.selectedScope},
-                onSelectionChanged: (s) => budget.selectScope(s.first),
+                selected: budget.selectedScope,
+                onChanged: (s) => budget.selectScope(s),
               ),
               const SizedBox(height: Spacing.sm),
               Text(
@@ -166,8 +170,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ),
               const SizedBox(height: Spacing.md),
             ],
-            SegmentedButton<BudgetPeriod>(
+            PillSwitch<BudgetPeriod>(
               key: const Key('budgetPeriodSelector'),
+              quiet: householdId != null,
               segments: const [
                 ButtonSegment(
                   value: BudgetPeriod.weekly,
@@ -180,8 +185,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   icon: Icon(Icons.calendar_month_rounded),
                 ),
               ],
-              selected: {_period},
-              onSelectionChanged: (s) => setState(() => _period = s.first),
+              selected: _period,
+              onChanged: (s) => setState(() => _period = s),
             ),
             const SizedBox(height: Spacing.sm),
             Text(
@@ -206,6 +211,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
     );
   }
 }
+
+/// A set target is the screen's main figure and goes on ink; the prompt to
+/// set one stays an ordinary card.
+Widget _targetCard(bool hasTarget, Widget card) =>
+    hasTarget ? InkTheme(child: card) : card;
 
 class _CategoryBudgetsCard extends StatelessWidget {
   const _CategoryBudgetsCard({

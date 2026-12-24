@@ -8,6 +8,7 @@ import 'package:money_mate/models/transaction_model.dart';
 import 'package:money_mate/providers/household_provider.dart';
 import 'package:money_mate/providers/transaction_scope_provider.dart';
 import 'package:money_mate/features/household/screens/household_screen.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
 
 /// "Shared · Sara" for a shared transaction (with "You" for the user's
 /// own), or null for a personal one. Watch [HouseholdProvider] in the
@@ -37,9 +38,16 @@ Future<void> openHouseholdScreen(BuildContext context) => Navigator.of(
 /// Below it, a note says when the data of the selected view is still being
 /// downloaded for the first time (shown even without a household).
 class ViewScopeSelector extends StatelessWidget {
-  const ViewScopeSelector({super.key, this.padding = EdgeInsets.zero});
+  const ViewScopeSelector({
+    super.key,
+    this.padding = EdgeInsets.zero,
+    this.onInk = false,
+  });
 
   final EdgeInsetsGeometry padding;
+
+  /// Drawn on an ink panel (the dashboard header) instead of a page.
+  final bool onInk;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +56,10 @@ class ViewScopeSelector extends StatelessWidget {
     final note = AnimatedSize(
       duration: const Duration(milliseconds: 200),
       child: loading
-          ? _LoadingNote(shared: scope.view == ViewScope.shared)
+          ? _LoadingNote(
+              shared: scope.view == ViewScope.shared,
+              color: onInk ? context.finance.onHeroMuted : null,
+            )
           : const SizedBox(width: double.infinity),
     );
     if (!scope.canShare) {
@@ -56,15 +67,18 @@ class ViewScopeSelector extends StatelessWidget {
     }
     return Padding(
       padding: padding,
-      child: Column(children: [_selector(scope), note]),
+      child: Column(children: [_selector(context, scope), note]),
     );
   }
 
-  Widget _selector(TransactionScopeProvider scope) => SizedBox(
-    width: double.infinity,
-    child: SegmentedButton<ViewScope>(
+  Widget _selector(BuildContext context, TransactionScopeProvider scope) {
+    final finance = context.finance;
+    return PillSwitch<ViewScope>(
       key: const Key('viewScopeSelector'),
-      showSelectedIcon: false,
+      trackColor: onInk ? finance.onHero.withValues(alpha: 0.1) : null,
+      pillColor: onInk ? finance.accent : null,
+      onPillColor: onInk ? finance.onAccent : null,
+      onTrackColor: onInk ? finance.onHero : null,
       segments: [
         ButtonSegment(
           value: ViewScope.personal,
@@ -78,10 +92,10 @@ class ViewScopeSelector extends StatelessWidget {
           tooltip: scope.householdName,
         ),
       ],
-      selected: {scope.view},
-      onSelectionChanged: (s) => scope.setView(s.first),
-    ),
-  );
+      selected: scope.view,
+      onChanged: scope.setView,
+    );
+  }
 }
 
 /// Whether the selected view's data (personal or household) is still being
@@ -98,9 +112,10 @@ bool isViewLoading(BuildContext context) {
 
 /// "Getting your data…" / "Getting household data…" under the switch.
 class _LoadingNote extends StatelessWidget {
-  const _LoadingNote({required this.shared});
+  const _LoadingNote({required this.shared, this.color});
 
   final bool shared;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +135,7 @@ class _LoadingNote extends StatelessWidget {
             child: Text(
               shared ? 'Getting household data…' : 'Getting your data…',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color: color ?? theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),

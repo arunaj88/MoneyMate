@@ -11,6 +11,8 @@ import 'package:money_mate/models/transaction_model.dart';
 import 'package:money_mate/providers/loan_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
 import 'package:money_mate/shared/widgets/dialogs.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Records a full or partial repayment of a loan (optionally of one
 /// [installment]). Nothing is ever recorded without the user saving it.
@@ -222,9 +224,8 @@ class _RepaymentSheetState extends State<RepaymentSheet> {
                 ),
               ],
               const SizedBox(height: Spacing.md),
-              ListTile(
+              FieldTile(
                 key: const Key('repaymentDateField'),
-                contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_outlined),
                 title: const Text('Payment date'),
                 subtitle: Text(DateFormat('EEEE, d MMMM yyyy').format(_date)),
@@ -512,7 +513,7 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
               ),
               const SizedBox(height: Spacing.lg),
               if (monthly) ...[
-                SegmentedButton<bool>(
+                PillSwitch<bool>(
                   key: const Key('rescheduleModeSelector'),
                   segments: const [
                     ButtonSegment(
@@ -526,9 +527,8 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                       icon: Icon(Icons.date_range_outlined),
                     ),
                   ],
-                  selected: {_byMonths},
-                  onSelectionChanged: (v) =>
-                      setState(() => _byMonths = v.first),
+                  selected: _byMonths,
+                  onChanged: (v) => setState(() => _byMonths = v),
                 ),
                 const SizedBox(height: Spacing.md),
                 if (_byMonths)
@@ -577,9 +577,8 @@ class _RescheduleSheetState extends State<RescheduleSheet> {
                   ),
                 const SizedBox(height: Spacing.md),
               ],
-              ListTile(
+              FieldTile(
                 key: const Key('rescheduleDateField'),
-                contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_outlined),
                 title: Text(
                   monthly ? 'Next repayment' : 'Expected repayment date',

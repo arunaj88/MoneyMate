@@ -16,6 +16,7 @@ import 'package:money_mate/shared/widgets/transaction_tile.dart';
 import 'package:money_mate/features/household/widgets/household_widgets.dart';
 import 'package:money_mate/features/transactions/transaction_actions.dart';
 import 'package:money_mate/features/transactions/widgets/transaction_filter_bar.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Transaction history grouped by date with search and filters.
 class TransactionsScreen extends StatelessWidget {
@@ -163,6 +164,7 @@ class _TransactionList extends StatelessWidget {
               message: 'Try a different search or clear the filters.',
             );
       return SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: pageBottomPadding(context, fab: true)),
         child: Column(
           children: [
             empty,
@@ -238,7 +240,9 @@ class _TransactionList extends StatelessWidget {
           ],
           if (provider.canLoadCloudHistory)
             const SliverToBoxAdapter(child: CloudHistoryFooter()),
-          const SliverToBoxAdapter(child: SizedBox(height: 96)),
+          SliverToBoxAdapter(
+            child: SizedBox(height: pageBottomPadding(context, fab: true)),
+          ),
         ],
       ),
     );
@@ -415,7 +419,12 @@ class _TileMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
       tooltip: 'More',
-      icon: const Icon(Icons.more_vert_rounded, size: 20),
+      icon: Icon(
+        Icons.more_vert_rounded,
+        size: 20,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      padding: EdgeInsets.zero,
       onSelected: (value) {
         if (value == 'edit') {
           openTransactionForm(context, transaction: transaction);

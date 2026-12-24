@@ -14,6 +14,7 @@ import 'package:money_mate/shared/widgets/app_card.dart';
 import 'package:money_mate/shared/widgets/dialogs.dart';
 import 'package:money_mate/shared/widgets/state_views.dart';
 import 'package:money_mate/shared/widgets/user_avatar.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Household management: create or join a household, members, invitations
 /// and household settings.
@@ -342,38 +343,41 @@ class _HouseholdDetails extends StatelessWidget {
         Spacing.xxl,
       ),
       children: [
-        AppCard(
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: theme.colorScheme.primaryContainer,
-                child: Icon(
+        InkTheme(
+          child: AppCard(
+            child: Row(
+              children: [
+                IconTile(
                   Icons.home_rounded,
-                  color: theme.colorScheme.onPrimaryContainer,
+                  size: 52,
+                  color: context.finance.accent,
                 ),
-              ),
-              const SizedBox(width: Spacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      info.name.isEmpty ? 'Loading…' : info.name,
-                      key: const Key('householdName'),
-                      style: theme.textTheme.titleLarge,
-                    ),
-                    Text(
-                      '${household.role?.label ?? 'Member'} · '
-                      '${household.members.length} '
-                      '${household.members.length == 1 ? 'member' : 'members'}'
-                      '${household.phase == HouseholdPhase.cached ? ' · offline' : ''}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
+                const SizedBox(width: Spacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        info.name.isEmpty ? 'Loading…' : info.name,
+                        key: const Key('householdName'),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: context.finance.onHero,
+                        ),
+                      ),
+                      Text(
+                        '${household.role?.label ?? 'Member'} · '
+                        '${household.members.length} '
+                        '${household.members.length == 1 ? 'member' : 'members'}'
+                        '${household.phase == HouseholdPhase.cached ? ' · offline' : ''}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: context.finance.onHeroMuted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: Spacing.lg),

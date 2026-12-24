@@ -7,7 +7,7 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(Spacing.lg),
+    this.padding = const EdgeInsets.all(Spacing.lg + 2),
     this.onTap,
     this.color,
   });
@@ -25,6 +25,33 @@ class AppCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// Shows its child in the app's dark colours in either theme, which turns the
+/// [AppCard]s inside into ink panels. Used for the one figure a screen is
+/// about: total savings, what is left of a budget, an outstanding loan.
+class InkTheme extends StatelessWidget {
+  const InkTheme({super.key, required this.child});
+
+  final Widget child;
+
+  static final ThemeData _dark = AppTheme.dark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: _dark.copyWith(
+        cardTheme: _dark.cardTheme.copyWith(color: context.finance.hero),
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: _dark.colorScheme.onSurface),
+        child: IconTheme.merge(
+          data: IconThemeData(color: _dark.colorScheme.onSurface),
+          child: child,
+        ),
       ),
     );
   }

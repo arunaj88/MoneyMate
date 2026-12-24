@@ -242,7 +242,7 @@ class _GoalDetailsScreenState extends State<GoalDetailsScreen> {
               Spacing.xxl,
             ),
             children: [
-              _ProgressCard(goal: goal),
+              InkTheme(child: _ProgressCard(goal: goal)),
               const SizedBox(height: Spacing.md),
               _Actions(goal: goal),
               if (goal.notes.isNotEmpty) ...[

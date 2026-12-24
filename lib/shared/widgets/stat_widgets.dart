@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:money_mate/core/theme/app_theme.dart';
 import 'package:money_mate/shared/widgets/app_card.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Shows a percentage change. For expenses an increase is bad (red), for
 /// income an increase is good (green) – controlled by [increaseIsGood].
@@ -99,14 +100,7 @@ class StatCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 18, color: color),
-              ),
+              IconTile(icon, color: color, size: 32),
               const SizedBox(width: Spacing.sm),
               Expanded(
                 child: Text(

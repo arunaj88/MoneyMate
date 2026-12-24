@@ -1,40 +1,88 @@
 import 'package:flutter/material.dart';
 
-/// The MoneyMate wallet mark on a rounded primary tile.
+/// The MoneyMate mark: the same mint wallet on ink as the launcher icon
+/// (drawn from the coordinates in `assets/branding/app_icon.svg`).
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 72});
 
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            scheme.primary,
-            Color.lerp(scheme.primary, Colors.black, .25)!,
-          ],
-        ),
-        borderRadius: BorderRadius.circular(size * 0.28),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.35),
-            blurRadius: size * 0.3,
-            offset: Offset(0, size * 0.1),
-          ),
-        ],
-      ),
-      child: Icon(
-        Icons.account_balance_wallet_rounded,
-        size: size * 0.52,
-        color: scheme.onPrimary,
-      ),
+  Widget build(BuildContext context) => Semantics(
+    image: true,
+    label: 'MoneyMate logo',
+    child: CustomPaint(size: Size.square(size), painter: const _LogoPainter()),
+  );
+}
+
+class _LogoPainter extends CustomPainter {
+  const _LogoPainter();
+
+  /// The icon's artwork is centred on (54, 54) and 91.5 units wide.
+  static const _origin = 8.237;
+  static const _extent = 91.525;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tile = Rect.fromLTWH(0, 0, _extent, _extent);
+    canvas
+      ..save()
+      ..scale(size.width / _extent);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(tile, const Radius.circular(26)),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF1B3860), Color(0xFF102440)],
+        ).createShader(tile),
     );
+    canvas.translate(-_origin, -_origin);
+
+    // The note sticking out of the wallet.
+    canvas
+      ..save()
+      ..translate(53, 41)
+      ..rotate(-7 * 3.1415926535 / 180)
+      ..translate(-53, -41)
+      ..drawRRect(
+        RRect.fromLTRBR(33, 30, 73, 52, const Radius.circular(4)),
+        Paint()..color = const Color(0xFFB7F7DC),
+      )
+      ..restore();
+
+    const body = Rect.fromLTRB(27, 40, 81, 77);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(body, const Radius.circular(9)),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF2EE6A8), Color(0xFF0FA36F)],
+        ).createShader(body),
+    );
+
+    // Rising bars, the clasp and its gold coin.
+    final ink = Paint()..color = const Color(0xFF0B1A30);
+    for (final (x, top) in [(35.0, 62.0), (43.0, 56.5), (51.0, 50.5)]) {
+      canvas.drawRRect(
+        RRect.fromLTRBR(x, top, x + 5, 70, const Radius.circular(2.5)),
+        ink,
+      );
+    }
+    canvas
+      ..drawRRect(
+        RRect.fromLTRBR(62, 50, 86, 67, const Radius.circular(8.5)),
+        ink,
+      )
+      ..drawCircle(
+        const Offset(73.5, 58.5),
+        4.2,
+        Paint()..color = const Color(0xFFF7B940),
+      )
+      ..restore();
   }
+
+  @override
+  bool shouldRepaint(_LogoPainter oldDelegate) => false;
 }

@@ -76,6 +76,7 @@ class TransactionFilterBar extends StatelessWidget {
       (p) => p.filter,
     );
     final dateFormat = DateFormat('d MMM');
+    final onSelected = Theme.of(context).colorScheme.onPrimary;
 
     String dateLabel() {
       if (filter.start == null && filter.end == null) return 'Any date';
@@ -142,7 +143,12 @@ class TransactionFilterBar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: Spacing.sm),
             child: FilterChip(
-              avatar: const Icon(Icons.date_range_rounded, size: 18),
+              avatar: Icon(
+                Icons.date_range_rounded,
+                color: filter.start != null || filter.end != null
+                    ? onSelected
+                    : null,
+              ),
               label: Text(dateLabel()),
               selected: filter.start != null || filter.end != null,
               onSelected: (_) => pickDates(),
@@ -156,7 +162,10 @@ class TransactionFilterBar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: Spacing.sm),
             child: FilterChip(
-              avatar: const Icon(Icons.category_outlined, size: 18),
+              avatar: Icon(
+                Icons.category_outlined,
+                color: filter.categoryIds.isNotEmpty ? onSelected : null,
+              ),
               label: Text(
                 filter.categoryIds.isEmpty
                     ? 'All categories'

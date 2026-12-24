@@ -20,6 +20,7 @@ import 'package:money_mate/shared/widgets/dialogs.dart';
 import 'package:money_mate/features/household/widgets/household_widgets.dart';
 import 'package:money_mate/features/transactions/transaction_actions.dart';
 import 'package:money_mate/features/transactions/widgets/category_picker.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
 
 /// Form for creating or editing an income / expense transaction.
 class AddEditTransactionScreen extends StatefulWidget {
@@ -316,8 +317,9 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SegmentedButton<TransactionScope>(
+                PillSwitch<TransactionScope>(
                   key: const Key('scopeSelector'),
+                  quiet: true,
                   segments: [
                     const ButtonSegment(
                       value: TransactionScope.personal,
@@ -335,8 +337,8 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
                           widget.transaction?.isShared == true,
                     ),
                   ],
-                  selected: {_scope},
-                  onSelectionChanged: (s) => setState(() => _scope = s.first),
+                  selected: _scope,
+                  onChanged: (s) => setState(() => _scope = s),
                 ),
                 const SizedBox(height: Spacing.sm),
                 if (!scope.canShare)
@@ -354,7 +356,7 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
                     ),
                   ),
                 const SizedBox(height: Spacing.lg),
-                SegmentedButton<TransactionType>(
+                PillSwitch<TransactionType>(
                   key: const Key('typeSelector'),
                   segments: const [
                     ButtonSegment(
@@ -368,20 +370,10 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
                       icon: Icon(Icons.arrow_downward_rounded),
                     ),
                   ],
-                  selected: {_type},
-                  onSelectionChanged: (s) => _changeType(s.first),
-                  style: ButtonStyle(
-                    backgroundColor: WidgetStateProperty.resolveWith(
-                      (states) => states.contains(WidgetState.selected)
-                          ? typeColor.withValues(alpha: 0.15)
-                          : null,
-                    ),
-                    foregroundColor: WidgetStateProperty.resolveWith(
-                      (states) => states.contains(WidgetState.selected)
-                          ? typeColor
-                          : null,
-                    ),
-                  ),
+                  selected: _type,
+                  onChanged: (s) => _changeType(s),
+                  pillColor: typeColor,
+                  onPillColor: theme.colorScheme.surface,
                 ),
                 const SizedBox(height: Spacing.xl),
                 TextFormField(
@@ -478,7 +470,12 @@ class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
                     for (final method in PaymentMethod.values)
                       ChoiceChip(
                         label: Text(method.label),
-                        avatar: Icon(_paymentIcon(method), size: 18),
+                        avatar: Icon(
+                          _paymentIcon(method),
+                          color: _paymentMethod == method
+                              ? theme.colorScheme.onPrimary
+                              : null,
+                        ),
                         selected: _paymentMethod == method,
                         onSelected: (_) =>
                             setState(() => _paymentMethod = method),
@@ -579,9 +576,8 @@ class _BudgetPeriodField extends StatelessWidget {
             style: theme.textTheme.titleSmall,
           ),
           const SizedBox(height: Spacing.sm),
-          SegmentedButton<BudgetPeriod>(
+          PillSwitch<BudgetPeriod>(
             key: const Key('transactionBudgetSelector'),
-            emptySelectionAllowed: true,
             segments: const [
               ButtonSegment(
                 value: BudgetPeriod.weekly,
@@ -594,13 +590,10 @@ class _BudgetPeriodField extends StatelessWidget {
                 icon: Icon(Icons.calendar_month_outlined),
               ),
             ],
-            selected: {?period},
-            onSelectionChanged: (s) {
-              // Tapping the selected segment keeps it: a choice can be
-              // changed, not cleared.
-              if (s.isEmpty) return;
-              onChanged(s.first);
-              field.didChange(s.first);
+            selected: period,
+            onChanged: (s) {
+              onChanged(s);
+              field.didChange(s);
             },
           ),
           if (field.hasError)

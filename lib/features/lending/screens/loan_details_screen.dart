@@ -270,12 +270,14 @@ class _LoanDetailsScreenState extends State<LoanDetailsScreen> {
               ),
               const SizedBox(height: Spacing.md),
             ],
-            _SummaryCard(
-              snapshot: snapshot,
-              formatter: formatter,
-              onShare: canManage
-                  ? () => openLoanStatement(context, loan.id)
-                  : null,
+            InkTheme(
+              child: _SummaryCard(
+                snapshot: snapshot,
+                formatter: formatter,
+                onShare: canManage
+                    ? () => openLoanStatement(context, loan.id)
+                    : null,
+              ),
             ),
             const SizedBox(height: Spacing.md),
             _DetailsCard(

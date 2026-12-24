@@ -26,6 +26,7 @@ import 'package:money_mate/providers/report_provider.dart';
 import 'package:money_mate/providers/sync_provider.dart';
 import 'package:money_mate/providers/transaction_scope_provider.dart';
 import 'package:money_mate/shared/widgets/budget_progress_bar.dart';
+import 'package:money_mate/core/theme/app_theme.dart';
 
 /// Bottom navigation container for the five main sections.
 class HomeShell extends StatefulWidget {
@@ -53,8 +54,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       label: 'Transactions',
     ),
     NavigationDestination(
-      icon: Icon(Icons.savings_outlined),
-      selectedIcon: Icon(Icons.savings_rounded),
+      icon: Icon(Icons.donut_large_outlined),
+      selectedIcon: Icon(Icons.donut_large_rounded),
       label: 'Budget',
     ),
     NavigationDestination(
@@ -179,7 +180,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!budget.hasPendingAlerts) return;
     final alerts = budget.takePendingAlerts();
     if (alerts.isEmpty) return;
-    _showingAlert = true;
+    setState(() => _showingAlert = true);
 
     final mostSevere = alerts.reduce((a, b) => b.level > a.level ? b : a);
     final messenger = ScaffoldMessenger.of(context);
@@ -231,7 +232,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
         )
         .closed
-        .then((_) => _showingAlert = false);
+        .then((_) {
+          if (mounted) setState(() => _showingAlert = false);
+        });
   }
 
   @override
@@ -268,15 +271,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   Widget _buildScaffold(bool showFab) {
     return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: [
-          DashboardScreen(onNavigate: _select),
-          const TransactionsScreen(),
-          const BudgetScreen(),
-          const ReportsScreen(),
-          const SettingsScreen(),
-        ],
+      // Pages scroll on behind the floating dock.
+      extendBody: true,
+      body: MediaQuery.removePadding(
+        context: context,
+        // The alert banner above the page already clears the status bar.
+        removeTop: _showingAlert,
+        child: IndexedStack(
+          index: _index,
+          children: [
+            DashboardScreen(onNavigate: _select),
+            const TransactionsScreen(),
+            const BudgetScreen(),
+            const ReportsScreen(),
+            const SettingsScreen(),
+          ],
+        ),
       ),
       floatingActionButton: AnimatedScale(
         scale: showFab ? 1 : 0,
@@ -286,16 +296,97 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           onPressed: showFab ? () => openTransactionForm(context) : null,
         ),
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: _NavigationDock(
         selectedIndex: _index,
-        onDestinationSelected: _select,
+        onSelected: _select,
         destinations: _destinations,
       ),
     );
   }
 }
 
-/// Minimal circular "+" button with a soft shadow and press feedback.
+/// The main navigation, floating above the page as a rounded dock.
+class _NavigationDock extends StatelessWidget {
+  const _NavigationDock({
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.destinations,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final List<Widget> destinations;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final finance = context.finance;
+    final isDark = theme.brightness == Brightness.dark;
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(Spacing.md, 0, Spacing.md, Spacing.md),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: isDark ? scheme.surfaceContainerHigh : scheme.surface,
+              borderRadius: BorderRadius.circular(Spacing.radius),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.ink.withValues(alpha: isDark ? 0.5 : 0.14),
+                  blurRadius: 28,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeLeft: true,
+              removeRight: true,
+              removeBottom: true,
+              child: NavigationBarTheme(
+                data: NavigationBarThemeData(
+                  height: 68,
+                  elevation: 0,
+                  backgroundColor: Colors.transparent,
+                  indicatorColor: finance.accent,
+                  iconTheme: WidgetStateProperty.resolveWith(
+                    (states) => IconThemeData(
+                      size: 23,
+                      color: states.contains(WidgetState.selected)
+                          ? finance.onAccent
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                    final selected = states.contains(WidgetState.selected);
+                    return theme.textTheme.labelSmall?.copyWith(
+                      color: selected
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    );
+                  }),
+                ),
+                child: NavigationBar(
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: onSelected,
+                  destinations: destinations,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Mint "+" button with a soft shadow and press feedback.
 class _AddTransactionFab extends StatefulWidget {
   const _AddTransactionFab({super.key, required this.onPressed});
 
@@ -314,7 +405,8 @@ class _AddTransactionFabState extends State<_AddTransactionFab> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final finance = context.finance;
+    final shape = BorderRadius.circular(20);
 
     return Semantics(
       button: true,
@@ -325,18 +417,18 @@ class _AddTransactionFabState extends State<_AddTransactionFab> {
         curve: Curves.easeOut,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
+            borderRadius: shape,
             boxShadow: [
               BoxShadow(
-                color: scheme.primary.withValues(alpha: 0.3),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+                color: AppColors.ink.withValues(alpha: 0.22),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
           child: Material(
-            color: scheme.primary,
-            shape: const CircleBorder(),
+            color: finance.accent,
+            borderRadius: shape,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: widget.onPressed,
@@ -344,11 +436,11 @@ class _AddTransactionFabState extends State<_AddTransactionFab> {
               onTapUp: (_) => _setPressed(false),
               onTapCancel: () => _setPressed(false),
               child: SizedBox.square(
-                dimension: 56,
+                dimension: 58,
                 child: Icon(
                   Icons.add_rounded,
-                  size: 28,
-                  color: scheme.onPrimary,
+                  size: 30,
+                  color: finance.onAccent,
                 ),
               ),
             ),

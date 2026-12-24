@@ -129,7 +129,9 @@ class _RuleCard extends StatelessWidget {
     final formatter = context.select<SettingsProvider, CurrencyFormatter>(
       (s) => s.formatter,
     );
-    final amountColor = rule.isIncome ? finance.income : finance.expense;
+    final amountColor = rule.isIncome
+        ? finance.income
+        : theme.colorScheme.onSurface;
     final title = rule.note.isNotEmpty
         ? rule.note
         : category?.name ?? rule.type.label;

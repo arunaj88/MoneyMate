@@ -217,7 +217,7 @@ class _OverviewTab extends StatelessWidget {
                 icon: Icons.account_balance_wallet_outlined,
                 label: 'Total outstanding',
                 value: formatter.format(summary.outstandingMinor),
-                color: AppColors.warning,
+                color: finance.warning,
                 footer: summary.interestReceivedMinor > 0
                     ? Text(
                         'Interest received: '

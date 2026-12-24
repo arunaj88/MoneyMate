@@ -10,6 +10,8 @@ import 'package:money_mate/providers/savings_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
 import 'package:money_mate/shared/widgets/dialogs.dart';
 import 'package:money_mate/features/savings/widgets/savings_widgets.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Creates a savings goal, or edits [goal].
 class GoalFormScreen extends StatefulWidget {
@@ -179,7 +181,9 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                         avatar: Icon(
                           p.icon,
                           size: 18,
-                          color: purposeColor(context, p),
+                          color: _purpose == p
+                              ? theme.colorScheme.onPrimary
+                              : purposeColor(context, p),
                         ),
                         label: Text(p.label),
                         selected: _purpose == p,
@@ -220,9 +224,8 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                   validator: validateAmount,
                 ),
                 const SizedBox(height: Spacing.md),
-                ListTile(
+                FieldTile(
                   key: const Key('goalTargetDateField'),
-                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.event_outlined),
                   title: const Text('Target date (optional)'),
                   subtitle: Text(
@@ -304,7 +307,7 @@ class _OwnershipSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<SavingsOwnership>(
+        PillSwitch<SavingsOwnership>(
           key: const Key('ownershipSelector'),
           segments: [
             for (final o in SavingsOwnership.values)
@@ -315,8 +318,8 @@ class _OwnershipSelector extends StatelessWidget {
                 enabled: enabled(o),
               ),
           ],
-          selected: {value},
-          onSelectionChanged: (s) => onChanged(s.first),
+          selected: value,
+          onChanged: (s) => onChanged(s),
         ),
         const SizedBox(height: Spacing.sm),
         Text(

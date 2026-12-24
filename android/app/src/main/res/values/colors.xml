@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- AppTheme.primary: accent of notifications shown by the system. -->
-    <color name="notification_accent">#0F766E</color>
+    <!-- Accent of notifications shown by the system (brand green). -->
+    <color name="notification_accent">#087F58</color>
+    <!-- AppColors.ink: launch screen, continued by the in-app splash. -->
+    <color name="launch_background">#0C1B30</color>
 </resources>

@@ -102,11 +102,7 @@ class _SavingsScreenState extends State<SavingsScreen>
           controller: _tabs,
           tabs: [
             for (final o in SavingsOwnership.values)
-              Tab(
-                key: Key('savingsTab-${o.name}'),
-                icon: Icon(o.icon, size: 20),
-                text: o.label,
-              ),
+              Tab(key: Key('savingsTab-${o.name}'), text: o.label),
           ],
         ),
       ),
@@ -272,7 +268,7 @@ class _OverallCard extends StatelessWidget {
       (s) => s.formatter,
     );
     final overall = savings.overallSummary;
-    const onCard = Colors.white;
+    final onCard = finance.onHero;
 
     Widget stat(String label, String value, Key key) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,7 +278,7 @@ class _OverallCard extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: onCard.withValues(alpha: 0.75),
+            color: finance.onHeroMuted,
           ),
         ),
         FittedBox(
@@ -302,12 +298,8 @@ class _OverallCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: finance.balanceGradient,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(Spacing.radius + 4),
+        color: finance.hero,
+        borderRadius: BorderRadius.circular(Spacing.radius),
       ),
       padding: const EdgeInsets.all(Spacing.xl),
       child: Column(
@@ -319,14 +311,14 @@ class _OverallCard extends StatelessWidget {
                 child: Text(
                   'Total savings, all goals',
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: onCard.withValues(alpha: 0.8),
+                    color: finance.onHeroMuted,
                   ),
                 ),
               ),
-              Icon(
-                Icons.savings_outlined,
-                color: onCard.withValues(alpha: 0.8),
-                size: 20,
+              const Icon(
+                Icons.savings_rounded,
+                color: AppColors.gold,
+                size: 22,
               ),
             ],
           ),
@@ -337,16 +329,13 @@ class _OverallCard extends StatelessWidget {
             child: Text(
               formatter.format(overall.totalSavedMinor),
               key: const Key('totalSavedText'),
-              style: theme.textTheme.headlineMedium?.copyWith(
-                color: onCard,
-                fontWeight: FontWeight.w800,
-              ),
+              style: theme.textTheme.displaySmall?.copyWith(color: onCard),
             ),
           ),
           const SizedBox(height: Spacing.sm),
           SavingsProgressBar(
             progress: overall.overallProgress,
-            color: onCard,
+            color: finance.accent,
             height: 8,
           ),
           const SizedBox(height: Spacing.xs),
@@ -358,7 +347,7 @@ class _OverallCard extends StatelessWidget {
             'completed',
             key: const Key('overallSummaryText'),
             style: theme.textTheme.labelSmall?.copyWith(
-              color: onCard.withValues(alpha: 0.8),
+              color: finance.onHeroMuted,
             ),
           ),
           const SizedBox(height: Spacing.lg),

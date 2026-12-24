@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -30,9 +31,12 @@ import 'package:money_mate/features/savings/savings_actions.dart';
 import 'package:money_mate/features/savings/widgets/savings_widgets.dart';
 import 'package:money_mate/features/settings/reset_app.dart';
 import 'package:money_mate/features/transactions/transaction_actions.dart';
-import 'package:money_mate/features/dashboard/widgets/balance_card.dart';
+import 'package:money_mate/features/dashboard/widgets/balance_summary.dart';
 import 'package:money_mate/features/dashboard/widgets/budget_month_card.dart';
 import 'package:money_mate/features/dashboard/widgets/budget_overview_card.dart';
+import 'package:money_mate/core/theme/system_ui.dart';
+import 'package:money_mate/features/dashboard/widgets/quick_actions.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Home screen with balance, summaries, budgets and recent activity.
 class DashboardScreen extends StatelessWidget {
@@ -66,7 +70,11 @@ class DashboardScreen extends StatelessWidget {
     final now = DateTime.now();
     final theme = Theme.of(context);
 
-    Widget body;
+    final media = MediaQuery.paddingOf(context);
+    // Side insets (a notch in landscape); the header's colour runs under them.
+    final sides = EdgeInsets.only(left: media.left, right: media.right);
+
+    final Widget body;
     if (data == null && dashboard.error != null) {
       body = Center(
         child: ErrorState(
@@ -84,112 +92,215 @@ class DashboardScreen extends StatelessWidget {
       );
     }
 
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          // Pull to refresh is the manual sync: the spinner stays while the
-          // sync runs, then the figures reload. Sync status itself lives in
-          // Settings, not on the dashboard.
-          onRefresh: () => _refresh(context),
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  Spacing.lg,
-                  Spacing.lg,
-                  Spacing.lg,
-                  Spacing.md,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                user == null
-                                    ? '${_greeting(now)} 👋'
-                                    : '${_greeting(now)}, ${user.firstName} 👋',
-                                key: const Key('dashboardGreeting'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              Text(
-                                AppConstants.appName,
-                                style: theme.textTheme.headlineMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Natural size normally; only with a large font on a
-                        // narrow phone does it shrink (to at most 40% of the
-                        // row) instead of pushing the avatar off screen.
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: constraints.maxWidth * 0.4,
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Light status bar icons: the header is ink in both themes.
+      value: SystemUi.overlayFor(Brightness.dark).copyWith(
+        systemNavigationBarIconBrightness: SystemUi.overlayFor(
+          theme.brightness,
+        ).systemNavigationBarIconBrightness,
+      ),
+      child: Scaffold(
+        body: Column(
+          children: [
+            // Stays put, so scrolled content never runs under the status bar.
+            Container(height: media.top, color: context.finance.hero),
+            Expanded(
+              child: RefreshIndicator(
+                // Pull to refresh is the manual sync: the spinner stays while
+                // the sync runs, then the figures reload. Sync status itself
+                // lives in Settings, not on the dashboard.
+                onRefresh: () => _refresh(context),
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: ClampingScrollPhysics(),
+                  ),
+                  slivers: [
+                    // One sliver, so the header keeps its state (and does not
+                    // animate again) when it is scrolled back into view.
+                    SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          DecoratedBox(
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.1,
+                              color: context.finance.hero,
+                              borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(Spacing.radiusLg),
                               ),
-                              borderRadius: BorderRadius.circular(12),
                             ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                DateFormat('EEE, d MMM').format(now),
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: theme.colorScheme.primary,
+                            child: Padding(
+                              padding: sides,
+                              child: ContentWidth(
+                                child: _DashboardHeader(
+                                  user: user,
+                                  now: now,
+                                  greeting: _greeting(now),
+                                  data: data,
+                                  formatter: formatter,
+                                  onAccount: () => onNavigate(4),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: Spacing.md),
-                        Tooltip(
-                          message: 'Account',
-                          child: InkResponse(
-                            key: const Key('dashboardAvatar'),
-                            radius: 24,
-                            onTap: () => onNavigate(4),
-                            child: UserAvatar(user: user, radius: 20),
+                          Padding(
+                            padding: sides,
+                            child: ContentWidth(child: body),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-              const SliverToBoxAdapter(
-                child: ViewScopeSelector(
-                  padding: EdgeInsets.fromLTRB(
-                    Spacing.lg,
-                    0,
-                    Spacing.lg,
-                    Spacing.md,
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(child: body),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
+
+/// Greeting, view switch and balance on ink, across the top of the dashboard.
+class _DashboardHeader extends StatelessWidget {
+  const _DashboardHeader({
+    required this.user,
+    required this.now,
+    required this.greeting,
+    required this.data,
+    required this.formatter,
+    required this.onAccount,
+  });
+
+  final AppUser? user;
+  final DateTime now;
+  final String greeting;
+
+  /// Null while the figures are loading: only the greeting and the switch
+  /// show then.
+  final DashboardData? data;
+  final CurrencyFormatter formatter;
+  final VoidCallback onAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final finance = context.finance;
+    final data = this.data;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.lg,
+        Spacing.md,
+        Spacing.lg,
+        Spacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user == null
+                            ? greeting
+                            : '$greeting, ${user!.firstName}',
+                        key: const Key('dashboardGreeting'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: finance.onHeroMuted,
+                        ),
+                      ),
+                      Text(
+                        AppConstants.appName,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: finance.onHero,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Natural size normally; only with a large font on a
+                // narrow phone does it shrink (to at most 40% of the
+                // row) instead of pushing the avatar off screen.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.4,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        DateFormat('EEE, d MMM').format(now),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: finance.onHeroMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Spacing.md),
+                Tooltip(
+                  message: 'Account',
+                  child: InkResponse(
+                    key: const Key('dashboardAvatar'),
+                    radius: 26,
+                    onTap: onAccount,
+                    child: UserAvatar(user: user, radius: 21),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const ViewScopeSelector(
+            onInk: true,
+            padding: EdgeInsets.only(top: Spacing.lg),
+          ),
+          if (data != null) ...[
+            const SizedBox(height: Spacing.xl),
+            _balance(context, data),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _balance(BuildContext context, DashboardData data) {
+    final shared = !data.scope.includePersonal;
+    final ownership = _ownershipOf(data);
+    final showSavings = context.select<SavingsProvider, bool>(
+      (s) => s.isAvailable,
+    );
+    final hasGoals = context.select<SavingsProvider, bool>(
+      (s) => s.summaryOf(ownership).goalCount > 0,
+    );
+    return BalanceSummary(
+      title: switch ((shared, showSavings && hasGoals)) {
+        (true, true) => 'Household available balance',
+        (true, false) => 'Household balance',
+        (false, true) => 'Available balance',
+        (false, false) => 'Total balance',
+      },
+      // Money in savings goals is not available to spend.
+      balanceMinor: showSavings ? data.availableMinor : data.balanceMinor,
+      savedMinor: showSavings && hasGoals ? data.savedMinor : null,
+      onSavingsTap: () => openSavingsScreen(context, ownership: ownership),
+      monthIncomeMinor: data.month.incomeMinor,
+      monthExpenseMinor: data.month.expenseMinor,
+      formatter: formatter,
+    );
+  }
+}
+
+/// Personal goals belong to the personal view, the household's goals to the
+/// household view; each reduces only its own balance.
+SavingsOwnership _ownershipOf(DashboardData data) => data.scope.includePersonal
+    ? SavingsOwnership.personal
+    : SavingsOwnership.household;
 
 class _DashboardContent extends StatelessWidget {
   const _DashboardContent({
@@ -214,14 +325,7 @@ class _DashboardContent extends StatelessWidget {
     final savingsAvailable = context.select<SavingsProvider, bool>(
       (s) => s.isAvailable,
     );
-    // Personal goals belong to the personal view, the household's goals to
-    // the household view; each reduces only its own balance.
-    final ownership = shared
-        ? SavingsOwnership.household
-        : SavingsOwnership.personal;
-    final hasGoals = context.select<SavingsProvider, bool>(
-      (s) => s.summaryOf(ownership).goalCount > 0,
-    );
+    final ownership = _ownershipOf(data);
     final showSavings = savingsAvailable;
     // Money lent is tracked on its own card, never in the balance above:
     // personal loans in the personal view, the household's in its view.
@@ -231,21 +335,7 @@ class _DashboardContent extends StatelessWidget {
     final sections = <Widget>[
       if (context.watch<ResetProvider>().restorePending)
         const RestorePendingBanner(),
-      BalanceCard(
-        title: switch ((shared, showSavings && hasGoals)) {
-          (true, true) => 'Household available balance',
-          (true, false) => 'Household balance',
-          (false, true) => 'Available balance',
-          (false, false) => 'Total balance',
-        },
-        // Money in savings goals is not available to spend.
-        balanceMinor: showSavings ? data.availableMinor : data.balanceMinor,
-        savedMinor: showSavings && hasGoals ? data.savedMinor : null,
-        onSavingsTap: () => openSavingsScreen(context, ownership: ownership),
-        monthIncomeMinor: data.month.incomeMinor,
-        monthExpenseMinor: data.month.expenseMinor,
-        formatter: formatter,
-      ),
+      QuickActions(ownership: ownership),
       if (data.scope.householdId case final household? when shared)
         BudgetMonthCard(
           scope: DataScope.household(household),
@@ -262,7 +352,7 @@ class _DashboardContent extends StatelessWidget {
               icon: Icons.view_week_rounded,
               label: 'Spent this week',
               value: formatter.format(data.week.expenseMinor),
-              color: finance.expense,
+              color: Theme.of(context).colorScheme.tertiary,
               footer: ChangeBadge(
                 percent: data.weekChangePercent,
                 suffix: ' vs last week',
@@ -277,7 +367,7 @@ class _DashboardContent extends StatelessWidget {
               icon: Icons.calendar_month_rounded,
               label: 'Spent this month',
               value: formatter.format(data.month.expenseMinor),
-              color: AppColors.warning,
+              color: finance.warning,
               footer: ChangeBadge(
                 percent: data.monthChangePercent,
                 suffix: ' vs last month',
@@ -308,7 +398,6 @@ class _DashboardContent extends StatelessWidget {
                   ),
               ],
               formatter: formatter,
-              color: finance.expense,
               highlightIndex: todayIndex >= 0 ? todayIndex : null,
               height: 160,
             ),
@@ -359,12 +448,17 @@ class _DashboardContent extends StatelessWidget {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Spacing.lg, 0, Spacing.lg, 100),
+      padding: EdgeInsets.fromLTRB(
+        Spacing.lg,
+        Spacing.lg,
+        Spacing.lg,
+        pageBottomPadding(context, fab: true),
+      ),
       child: Column(
         children: [
           for (var i = 0; i < sections.length; i++) ...[
             _FadeSlideIn(index: i, child: sections[i]),
-            const SizedBox(height: Spacing.lg),
+            if (i < sections.length - 1) const SizedBox(height: Spacing.md),
           ],
         ],
       ),

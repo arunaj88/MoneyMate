@@ -11,6 +11,8 @@ import 'package:money_mate/models/loan_model.dart';
 import 'package:money_mate/providers/loan_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
 import 'package:money_mate/shared/widgets/dialogs.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Records money lent, or edits a lending record ([snapshot]).
 class LoanFormScreen extends StatefulWidget {
@@ -335,8 +337,9 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!_isEditing) ...[
-                  SegmentedButton<bool>(
+                  PillSwitch<bool>(
                     key: const Key('loanScopeSelector'),
+                    quiet: true,
                     segments: [
                       const ButtonSegment(
                         value: false,
@@ -350,9 +353,8 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                         enabled: loans.hasHousehold && loans.uid != null,
                       ),
                     ],
-                    selected: {_household},
-                    onSelectionChanged: (s) =>
-                        setState(() => _household = s.first),
+                    selected: _household,
+                    onChanged: (s) => setState(() => _household = s),
                   ),
                   const SizedBox(height: Spacing.sm),
                   Text(
@@ -454,13 +456,11 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                   validator: validateAmount,
                 ),
                 const SizedBox(height: Spacing.sm),
-                ListTile(
+                FieldTile(
                   key: const Key('lentDateField'),
-                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.event_outlined),
                   title: const Text('Date lent'),
                   subtitle: Text(_dateFormat.format(_lentDate)),
-                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () async {
                     final picked = await _pick(
                       _lentDate,
@@ -471,6 +471,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                     if (picked != null) setState(() => _lentDate = picked);
                   },
                 ),
+                const SizedBox(height: Spacing.md),
                 TextFormField(
                   key: const Key('interestRateField'),
                   controller: _rate,
@@ -498,15 +499,15 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                 if ((parseRateBp(_rate.text) ?? 0) > 0 &&
                     _type == LoanRepaymentType.monthly) ...[
                   const SizedBox(height: Spacing.sm),
-                  SegmentedButton<InterestMethod>(
+                  PillSwitch<InterestMethod>(
                     key: const Key('interestMethodSelector'),
+                    quiet: true,
                     segments: [
                       for (final m in InterestMethod.values)
                         ButtonSegment(value: m, label: Text(m.label)),
                     ],
-                    selected: {_method},
-                    onSelectionChanged: (v) =>
-                        setState(() => _method = v.first),
+                    selected: _method,
+                    onChanged: (v) => setState(() => _method = v),
                   ),
                   const SizedBox(height: Spacing.xs),
                   Text(
@@ -523,7 +524,7 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                 const SizedBox(height: Spacing.lg),
                 Text('Repayment', style: theme.textTheme.titleSmall),
                 const SizedBox(height: Spacing.sm),
-                SegmentedButton<LoanRepaymentType>(
+                PillSwitch<LoanRepaymentType>(
                   key: const Key('repaymentTypeSelector'),
                   segments: [
                     for (final t in LoanRepaymentType.values)
@@ -533,13 +534,14 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                         icon: Icon(t.icon),
                       ),
                   ],
-                  selected: {_type},
-                  onSelectionChanged: (s) => setState(() => _type = s.first),
+                  selected: _type,
+                  onChanged: (s) => setState(() => _type = s),
                 ),
                 const SizedBox(height: Spacing.md),
                 if (_type == LoanRepaymentType.monthly) ...[
-                  SegmentedButton<bool>(
+                  PillSwitch<bool>(
                     key: const Key('monthlyModeSelector'),
+                    quiet: true,
                     segments: const [
                       ButtonSegment(
                         value: false,
@@ -552,9 +554,8 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                         icon: Icon(Icons.date_range_outlined),
                       ),
                     ],
-                    selected: {_byMonths},
-                    onSelectionChanged: (v) =>
-                        setState(() => _byMonths = v.first),
+                    selected: _byMonths,
+                    onChanged: (v) => setState(() => _byMonths = v),
                   ),
                   const SizedBox(height: Spacing.md),
                   if (_byMonths)
@@ -599,13 +600,11 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                       validator: validateAmount,
                     ),
                   const SizedBox(height: Spacing.sm),
-                  ListTile(
+                  FieldTile(
                     key: const Key('firstDueField'),
-                    contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.event_repeat_rounded),
                     title: const Text('First repayment'),
                     subtitle: Text(_dateFormat.format(_firstDue!)),
-                    trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () async {
                       final picked = await _pick(
                         _firstDue!,
@@ -636,9 +635,8 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                     onChanged: (d) => setState(() => _dueDay = d),
                   ),
                   const SizedBox(height: Spacing.sm),
-                  ListTile(
+                  FieldTile(
                     key: const Key('endDateField'),
-                    contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.flag_outlined),
                     title: const Text('Expected final repayment (optional)'),
                     subtitle: Text(
@@ -664,13 +662,11 @@ class _LoanFormScreenState extends State<LoanFormScreen> {
                     },
                   ),
                 ] else
-                  ListTile(
+                  FieldTile(
                     key: const Key('dueDateField'),
-                    contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.event_available_rounded),
                     title: const Text('Expected repayment date'),
                     subtitle: Text(_dateFormat.format(_dueDate!)),
-                    trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () async {
                       final picked = await _pick(
                         _dueDate!,

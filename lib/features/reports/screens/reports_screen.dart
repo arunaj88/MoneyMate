@@ -13,6 +13,7 @@ import 'package:money_mate/features/household/widgets/household_widgets.dart';
 import 'package:money_mate/features/reports/screens/category_transactions_screen.dart';
 import 'package:money_mate/features/reports/widgets/budget_month_selector.dart';
 import 'package:money_mate/features/reports/widgets/report_cards.dart';
+import 'package:money_mate/shared/widgets/page_layout.dart';
 
 /// Analytics: charts, category breakdown, savings and comparisons.
 class ReportsScreen extends StatelessWidget {
@@ -56,7 +57,7 @@ class ReportsScreen extends StatelessWidget {
       body: RefreshIndicator(
         onRefresh: report.refresh,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 100),
+          padding: EdgeInsets.only(bottom: pageBottomPadding(context)),
           children: [
             const ViewScopeSelector(
               padding: EdgeInsets.fromLTRB(
@@ -181,11 +182,13 @@ class _ReportBody extends StatelessWidget {
     final dayFormat = data.dailyExpenses.length > 31
         ? DateFormat('d/M')
         : DateFormat('d');
-    final gap = const SizedBox(height: Spacing.lg);
+    const gap = SizedBox(height: Spacing.md);
 
     return Column(
       children: [
-        SavingsSummaryCard(data: data, formatter: formatter),
+        InkTheme(
+          child: SavingsSummaryCard(data: data, formatter: formatter),
+        ),
         gap,
         BudgetAllocationCard(data: data, formatter: formatter),
         gap,
@@ -202,7 +205,7 @@ class _ReportBody extends StatelessWidget {
                 days: data.dailyExpenses,
                 formatter: formatter,
                 labelFor: dayFormat.format,
-                color: finance.expense,
+                color: Theme.of(context).colorScheme.secondary,
               ),
             ],
           ),
@@ -226,7 +229,6 @@ class _ReportBody extends StatelessWidget {
                     ),
                 ],
                 formatter: formatter,
-                color: finance.expense,
                 highlightIndex: data.weeklyTotals.length - 1,
               ),
             ],
@@ -251,7 +253,6 @@ class _ReportBody extends StatelessWidget {
                     ),
                 ],
                 formatter: formatter,
-                color: AppColors.warning,
                 highlightIndex: data.monthlyTotals.length - 1,
               ),
             ],

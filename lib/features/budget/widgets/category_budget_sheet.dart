@@ -9,6 +9,7 @@ import 'package:money_mate/providers/budget_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
 import 'package:money_mate/shared/widgets/category_avatar.dart';
 import 'package:money_mate/shared/widgets/dialogs.dart';
+import 'package:money_mate/shared/widgets/pill_switch.dart';
 
 /// Opens the editor for a new or existing category budget.
 Future<void> showCategoryBudgetSheet(
@@ -147,7 +148,7 @@ class _CategoryBudgetSheetState extends State<_CategoryBudgetSheet> {
                 ],
               ),
               const SizedBox(height: Spacing.lg),
-              SegmentedButton<BudgetPeriod>(
+              PillSwitch<BudgetPeriod>(
                 segments: const [
                   ButtonSegment(
                     value: BudgetPeriod.weekly,
@@ -158,8 +159,8 @@ class _CategoryBudgetSheetState extends State<_CategoryBudgetSheet> {
                     label: Text('Monthly'),
                   ),
                 ],
-                selected: {_period},
-                onSelectionChanged: (s) => setState(() => _period = s.first),
+                selected: _period,
+                onChanged: (s) => setState(() => _period = s),
               ),
               const SizedBox(height: Spacing.lg),
               if (available.isEmpty)

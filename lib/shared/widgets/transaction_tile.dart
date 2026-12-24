@@ -35,7 +35,8 @@ class TransactionTile extends StatelessWidget {
     final theme = Theme.of(context);
     final finance = context.finance;
     final isIncome = transaction.isIncome;
-    final amountColor = isIncome ? finance.income : finance.expense;
+    // Most rows are expenses, so only income gets a colour.
+    final amountColor = isIncome ? finance.income : theme.colorScheme.onSurface;
     final subtitleParts = <String>[
       if (showDate) DateFormat('d MMM').format(transaction.date),
       if (transaction.budgetPeriod case final period?) '${period.label} budget',
@@ -48,36 +49,15 @@ class TransactionTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(Spacing.radiusSm),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: Spacing.sm,
-          vertical: Spacing.sm + 2,
+          horizontal: Spacing.md,
+          vertical: Spacing.md,
         ),
         child: LayoutBuilder(
           builder: (context, constraints) => Row(
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  CategoryAvatar(category: category),
-                  Positioned(
-                    right: -3,
-                    bottom: -3,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surface,
-                        shape: BoxShape.circle,
-                      ),
-                      padding: const EdgeInsets.all(1.5),
-                      child: Icon(
-                        isIncome
-                            ? Icons.arrow_circle_down_rounded
-                            : Icons.arrow_circle_up_rounded,
-                        size: 16,
-                        color: amountColor,
-                        semanticLabel: isIncome ? 'Income' : 'Expense',
-                      ),
-                    ),
-                  ),
-                ],
+              Semantics(
+                label: isIncome ? 'Income' : 'Expense',
+                child: CategoryAvatar(category: category),
               ),
               const SizedBox(width: Spacing.md),
               Expanded(
