@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// The MoneyMate mark: the same mint wallet on ink as the launcher icon
+/// The MoneyMate mark: the same soft green wallet on forest as the launcher
+/// icon
 /// (drawn from the coordinates in `assets/branding/app_icon.svg`).
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 72});
@@ -34,7 +35,7 @@ class _LogoPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF1B3860), Color(0xFF102440)],
+          colors: [Color(0xFF377154), Color(0xFF2A5C43)],
         ).createShader(tile),
     );
     canvas.translate(-_origin, -_origin);
@@ -47,7 +48,7 @@ class _LogoPainter extends CustomPainter {
       ..translate(-53, -41)
       ..drawRRect(
         RRect.fromLTRBR(33, 30, 73, 52, const Radius.circular(4)),
-        Paint()..color = const Color(0xFFB7F7DC),
+        Paint()..color = const Color(0xFFF7F0E2),
       )
       ..restore();
 
@@ -58,22 +59,22 @@ class _LogoPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF2EE6A8), Color(0xFF0FA36F)],
+          colors: [Color(0xFFC3E8BE), Color(0xFF7FB585)],
         ).createShader(body),
     );
 
     // Rising bars, the clasp and its gold coin.
-    final ink = Paint()..color = const Color(0xFF0B1A30);
+    final forest = Paint()..color = const Color(0xFF143425);
     for (final (x, top) in [(35.0, 62.0), (43.0, 56.5), (51.0, 50.5)]) {
       canvas.drawRRect(
         RRect.fromLTRBR(x, top, x + 5, 70, const Radius.circular(2.5)),
-        ink,
+        forest,
       );
     }
     canvas
       ..drawRRect(
         RRect.fromLTRBR(62, 50, 86, 67, const Radius.circular(8.5)),
-        ink,
+        forest,
       )
       ..drawCircle(
         const Offset(73.5, 58.5),

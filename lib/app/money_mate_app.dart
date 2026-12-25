@@ -234,18 +234,6 @@ List<SingleChildWidget> _accountProviders(
     SettingsProvider,
     CategoryProvider,
     TransactionProvider,
-    SavingsProvider,
-    DashboardProvider
-  >(
-    create: (_) => DashboardProvider(data.transactionRepository),
-    update: (_, settings, categories, transactions, savings, dashboard) =>
-        dashboard!
-          ..updateDependencies(settings, categories, transactions, savings),
-  ),
-  ChangeNotifierProxyProvider4<
-    SettingsProvider,
-    CategoryProvider,
-    TransactionProvider,
     HouseholdProvider,
     BudgetProvider
   >(
@@ -259,6 +247,29 @@ List<SingleChildWidget> _accountProviders(
     update: (_, settings, categories, transactions, household, budget) =>
         budget!
           ..updateDependencies(settings, categories, transactions, household),
+  ),
+  ChangeNotifierProxyProvider5<
+    SettingsProvider,
+    CategoryProvider,
+    TransactionProvider,
+    SavingsProvider,
+    BudgetProvider,
+    DashboardProvider
+  >(
+    create: (_) => DashboardProvider(
+      data.transactionRepository,
+      budgetRepository: data.budgetRepository,
+    ),
+    // The dashboard's month follows each scope's monthly budget start day.
+    update:
+        (_, settings, categories, transactions, savings, budgets, dashboard) =>
+            dashboard!..updateDependencies(
+              settings,
+              categories,
+              transactions,
+              savings,
+              budgets,
+            ),
   ),
   ChangeNotifierProxyProvider4<
     SettingsProvider,

@@ -41,6 +41,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   DateTime _lastActiveDay = PeriodUtils.dateOnly(DateTime.now());
   bool _showingAlert = false;
   StreamSubscription<void>? _sharedChanges;
+  Timer? _midnight;
 
   static const _destinations = [
     NavigationDestination(
@@ -74,6 +75,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _scheduleMidnight();
     // Another member changed shared data: fetch it now, so the open screen
     // (dashboard, transactions, budgets, savings) shows it.
     _sharedChanges = context
@@ -92,6 +94,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sharedChanges?.cancel();
+    _midnight?.cancel();
     super.dispose();
   }
 
@@ -107,6 +110,26 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     // Repayment statuses depend on the date, and reminders on the time zone
     // and daylight-saving offset, which may have changed meanwhile.
     context.read<LoanProvider>().refreshForNow();
+    _refreshOnNewDay();
+    _scheduleMidnight();
+  }
+
+  /// Runs [_refreshOnNewDay] just after midnight, for an app that stays open:
+  /// it gets no resume event when the day changes.
+  void _scheduleMidnight() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1, 0, 0, 1);
+    _midnight = Timer(next.difference(now), () {
+      if (!mounted) return;
+      context.read<RecurringProvider>().runDue();
+      context.read<LoanProvider>().refreshForNow();
+      _refreshOnNewDay();
+      _scheduleMidnight();
+    });
+  }
+
+  void _refreshOnNewDay() {
     final today = PeriodUtils.dateOnly(DateTime.now());
     if (today == _lastActiveDay) return;
     _lastActiveDay = today;
@@ -337,7 +360,9 @@ class _NavigationDock extends StatelessWidget {
               borderRadius: BorderRadius.circular(Spacing.radius),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.ink.withValues(alpha: isDark ? 0.5 : 0.14),
+                  color: AppColors.forest.withValues(
+                    alpha: isDark ? 0.5 : 0.14,
+                  ),
                   blurRadius: 28,
                   offset: const Offset(0, 8),
                 ),
@@ -386,7 +411,7 @@ class _NavigationDock extends StatelessWidget {
   }
 }
 
-/// Mint "+" button with a soft shadow and press feedback.
+/// Soft green "+" button with a soft shadow and press feedback.
 class _AddTransactionFab extends StatefulWidget {
   const _AddTransactionFab({super.key, required this.onPressed});
 
@@ -420,7 +445,7 @@ class _AddTransactionFabState extends State<_AddTransactionFab> {
             borderRadius: shape,
             boxShadow: [
               BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.22),
+                color: AppColors.forest.withValues(alpha: 0.22),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               ),

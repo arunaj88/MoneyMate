@@ -471,8 +471,8 @@ class SystemLocalNotifier implements LocalNotifier {
   static bool get isSupported =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
 
-  /// Brand teal (AppTheme.primary), the notification accent on Android.
-  static const Color _accent = Color(0xFF087F58);
+  /// Brand green (AppColors.forest), the notification accent on Android.
+  static const Color _accent = Color(0xFF1F4A35);
 
   Future<bool> _init() => _ready ??= () async {
     try {

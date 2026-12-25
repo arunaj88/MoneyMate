@@ -291,6 +291,9 @@ class _DashboardHeader extends StatelessWidget {
       onSavingsTap: () => openSavingsScreen(context, ownership: ownership),
       monthIncomeMinor: data.month.incomeMinor,
       monthExpenseMinor: data.month.expenseMinor,
+      monthLabel: data.month.range.start.day == 1
+          ? null
+          : PeriodUtils.cycleLabel(data.month.range),
       formatter: formatter,
     );
   }
@@ -421,7 +424,8 @@ class _DashboardContent extends StatelessWidget {
                   ? 'Where household money goes'
                   : 'Where your money goes',
               subtitle:
-                  'Expenses by category · ${DateFormat('MMMM').format(now)}',
+                  'Expenses by category · '
+                  '${data.month.range.start.day == 1 ? DateFormat('MMMM').format(now) : PeriodUtils.cycleLabel(data.month.range)}',
               actionLabel: 'Reports',
               onAction: () => onNavigate(3),
             ),

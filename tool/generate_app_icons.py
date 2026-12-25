@@ -1,7 +1,7 @@
 """Generates the MoneyMate launcher icons from one vector design.
 
-The design (wallet with a rising bar chart and a gold coin clasp on deep
-navy) is defined once below in a 108 x 108 grid, the Android adaptive icon
+The design (wallet with a rising bar chart and a gold coin clasp on
+forest green) is defined once below in a 108 x 108 grid, the Android adaptive icon
 canvas. From it this script writes:
 
 * assets/branding/app_icon.svg and app_icon_foreground.svg (masters)
@@ -27,12 +27,12 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ------------------------------------------------------------------ palette
-NAVY_TOP = '#13294B'
-NAVY_BOTTOM = '#0A1628'
-NAVY_INK = '#0B1A30'  # cut-out details (bars, clasp)
-GREEN_LIGHT = '#2EE6A8'
-GREEN_DARK = '#0FA36F'
-MINT = '#B7F7DC'
+FOREST_TOP = '#2A6247'
+FOREST_BOTTOM = '#173B2A'
+FOREST_INK = '#143425'  # cut-out details (bars, clasp)
+GREEN_LIGHT = '#C3E8BE'
+GREEN_DARK = '#7FB585'
+CREAM = '#F7F0E2'
 GOLD = '#F7B940'
 
 # ------------------------------------------------------------------ geometry
@@ -85,17 +85,17 @@ COIN_PATH = circle_path(**COIN)
 # ----------------------------------------------------------------------- SVG
 def svg_foreground_elements():
     b = BANKNOTE
-    bars = ''.join(f'<path d="{p}" fill="{NAVY_INK}"/>' for p in bar_paths())
+    bars = ''.join(f'<path d="{p}" fill="{FOREST_INK}"/>' for p in bar_paths())
     return (
         f'<g transform="rotate({b["rotate"]} {b["cx"]} {b["cy"]})">'
-        f'<path d="{BANKNOTE_PATH}" fill="{MINT}"/>'
+        f'<path d="{BANKNOTE_PATH}" fill="{CREAM}"/>'
         f'<path d="M{b["x"] + 6},{b["y"] + 6} H{b["x"] + 20}" '
         f'stroke="{GREEN_DARK}" stroke-width="2.4" stroke-linecap="round" '
         f'opacity="0.55"/>'
         f'</g>'
         f'<path d="{BODY_PATH}" fill="url(#body)"/>'
         f'{bars}'
-        f'<path d="{CLASP_PATH}" fill="{NAVY_INK}"/>'
+        f'<path d="{CLASP_PATH}" fill="{FOREST_INK}"/>'
         f'<path d="{COIN_PATH}" fill="{GOLD}"/>'
     )
 
@@ -103,8 +103,8 @@ def svg_foreground_elements():
 SVG_DEFS = (
     '<defs>'
     f'<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">'
-    f'<stop offset="0" stop-color="{NAVY_TOP}"/>'
-    f'<stop offset="1" stop-color="{NAVY_BOTTOM}"/></linearGradient>'
+    f'<stop offset="0" stop-color="{FOREST_TOP}"/>'
+    f'<stop offset="1" stop-color="{FOREST_BOTTOM}"/></linearGradient>'
     f'<linearGradient id="body" x1="0" y1="0" x2="0" y2="1">'
     f'<stop offset="0" stop-color="{GREEN_LIGHT}"/>'
     f'<stop offset="1" stop-color="{GREEN_DARK}"/></linearGradient>'
@@ -167,7 +167,7 @@ def android_foreground():
     body = (
         f'    <group android:pivotX="{b["cx"]}" android:pivotY="{b["cy"]}"\n'
         f'        android:rotation="{b["rotate"]}">\n'
-        f'        <path android:fillColor="{MINT}"\n'
+        f'        <path android:fillColor="{CREAM}"\n'
         f'            android:pathData="{BANKNOTE_PATH}"/>\n'
         f'        <path android:strokeColor="{GREEN_DARK}"\n'
         '            android:strokeAlpha="0.55" android:strokeWidth="2.4"\n'
@@ -180,9 +180,9 @@ def android_foreground():
         BODY_PATH, GREEN_LIGHT, GREEN_DARK, BODY['y'], BODY['y'] + BODY['h']
     )
     for p in bar_paths():
-        body += f'    <path android:fillColor="{NAVY_INK}" android:pathData="{p}"/>\n'
+        body += f'    <path android:fillColor="{FOREST_INK}" android:pathData="{p}"/>\n'
     body += (
-        f'    <path android:fillColor="{NAVY_INK}" android:pathData="{CLASP_PATH}"/>\n'
+        f'    <path android:fillColor="{FOREST_INK}" android:pathData="{CLASP_PATH}"/>\n'
         f'    <path android:fillColor="{GOLD}" android:pathData="{COIN_PATH}"/>\n'
     )
     return vd(body)
@@ -190,7 +190,7 @@ def android_foreground():
 
 def android_background():
     return vd(
-        vd_gradient_path('M0,0 H108 V108 H0 Z', NAVY_TOP, NAVY_BOTTOM, 0, 108)
+        vd_gradient_path('M0,0 H108 V108 H0 Z', FOREST_TOP, FOREST_BOTTOM, 0, 108)
     )
 
 

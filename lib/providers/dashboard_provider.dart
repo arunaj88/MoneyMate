@@ -6,7 +6,9 @@ import 'package:money_mate/core/utils/date_range.dart';
 import 'package:money_mate/models/category_model.dart';
 import 'package:money_mate/models/report_models.dart';
 import 'package:money_mate/models/transaction_model.dart';
+import 'package:money_mate/repositories/budget_repository.dart';
 import 'package:money_mate/repositories/transaction_repository.dart';
+import 'package:money_mate/providers/budget_provider.dart';
 import 'package:money_mate/providers/category_provider.dart';
 import 'package:money_mate/providers/savings_provider.dart';
 import 'package:money_mate/providers/settings_provider.dart';
@@ -43,6 +45,9 @@ class DashboardData {
   /// rises; a withdrawal does the opposite.
   int get availableMinor => balanceMinor - savedMinor;
   final PeriodTotals week;
+
+  /// The running budget month of [scope]: it starts on the scope's monthly
+  /// start day, so with day 1 it is the calendar month.
   final PeriodTotals month;
   final int previousWeekExpenseMinor;
   final int previousMonthExpenseMinor;
@@ -73,7 +78,7 @@ class DashboardData {
     previousMonthExpenseMinor,
   );
 
-  /// Average spending per elapsed day of the current month.
+  /// Average spending per elapsed day of the current budget month.
   int averageDailyExpense(DateTime today) {
     final elapsed =
         PeriodUtils.daysBetween(
@@ -87,13 +92,18 @@ class DashboardData {
 
 /// Aggregates dashboard figures for the current view scope: personal or
 /// the selected household's shared transactions, never both. Refreshes
-/// automatically when transactions, categories, the scope or the first day
-/// of the week change.
+/// automatically when transactions, categories, the scope, the first day of
+/// the week or the scope's monthly start day change.
 class DashboardProvider extends ChangeNotifier {
-  DashboardProvider(this._repository, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  DashboardProvider(
+    this._repository, {
+    required BudgetRepository budgetRepository,
+    DateTime Function()? clock,
+  }) : _budgets = budgetRepository,
+       _clock = clock ?? DateTime.now;
 
   final TransactionRepository _repository;
+  final BudgetRepository _budgets;
   final DateTime Function() _clock;
 
   DashboardData? _data;
@@ -116,7 +126,7 @@ class DashboardProvider extends ChangeNotifier {
       _data!.recentTransactions.isEmpty &&
       _data!.balanceMinor == 0;
 
-  /// Wired through ChangeNotifierProxyProvider4 in money_mate_app.dart.
+  /// Wired through ChangeNotifierProxyProvider5 in money_mate_app.dart.
   ///
   /// A savings change only updates the available balance from
   /// [SavingsProvider.totalSavedMinor]; nothing is queried again.
@@ -125,6 +135,7 @@ class DashboardProvider extends ChangeNotifier {
     CategoryProvider categories,
     TransactionProvider transactions, [
     SavingsProvider? savings,
+    BudgetProvider? budgets,
   ]) {
     _savings = savings;
     final saved = savings?.savedForScope(transactions.scopeFilter) ?? 0;
@@ -144,6 +155,9 @@ class DashboardProvider extends ChangeNotifier {
       categories.version,
       settings.firstDayOfWeek,
       _scope,
+      // Changed on this device or by a sync; the value itself is read from
+      // the repository, which is right even before budgets have loaded.
+      budgets?.monthlyStartDayFor(_scope.dataScopes.first),
     );
     if (key == _dependencyKey) return;
     _dependencyKey = key;
@@ -162,12 +176,17 @@ class DashboardProvider extends ChangeNotifier {
         DateTime(week.start.year, week.start.month, week.start.day - 1),
         firstWeekday: _firstDayOfWeek,
       );
-      final month = PeriodUtils.monthRange(now);
-      final prevMonth = PeriodUtils.monthRange(
-        DateTime(now.year, now.month - 1),
+      final scope = _scope;
+      final startDay = await _budgets.getMonthlyStartDay(
+        scope: scope.dataScopes.first,
+      );
+      if (token != _loadToken) return;
+      final [prevMonth, month] = PeriodUtils.lastMonthlyCycles(
+        now,
+        2,
+        startDay: startDay,
       );
 
-      final scope = _scope;
       final results = await Future.wait([
         _repository.sumAmount(type: TransactionType.income, scope: scope),
         _repository.sumAmount(type: TransactionType.expense, scope: scope),

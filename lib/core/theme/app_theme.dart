@@ -2,19 +2,21 @@ import 'package:flutter/material.dart';
 
 import 'package:money_mate/core/theme/system_ui.dart';
 
-/// Brand palette, taken from the app icon: ink navy, mint and coin gold.
+/// Brand palette: forest green, sage and soft green on warm cream, with coin
+/// gold kept for small highlights.
 class AppColors {
   AppColors._();
 
-  static const Color ink = Color(0xFF0C1B30);
-  static const Color inkRaised = Color(0xFF11233C);
-  static const Color mint = Color(0xFF34E3AA);
+  static const Color forest = Color(0xFF1F4A35);
+  static const Color forestDeep = Color(0xFF1C3D2D);
+  static const Color sage = Color(0xFF87A08B);
+  static const Color softGreen = Color(0xFFA9D8A5);
   static const Color gold = Color(0xFFF7B940);
 
-  static const Color lightBackground = Color(0xFFF1F4F6);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color darkBackground = Color(0xFF070F1B);
-  static const Color darkSurface = Color(0xFF0F1B2D);
+  static const Color lightBackground = Color(0xFFF7F0E2);
+  static const Color lightSurface = Color(0xFFFFFDF8);
+  static const Color darkBackground = Color(0xFF0F1A14);
+  static const Color darkSurface = Color(0xFF17261D);
 }
 
 /// Semantic colours that differ between light and dark themes.
@@ -35,31 +37,31 @@ class FinanceColors extends ThemeExtension<FinanceColors> {
   final Color warning;
   final Color caution;
 
-  /// Background of the ink panels (dashboard header, savings total). Dark in
+  /// Background of the forest panels (dashboard header, savings total). Dark in
   /// both themes: draw on it with [onHero], [onHeroMuted] and [accent].
   final Color hero;
 
   Color get onHero => Colors.white;
-  Color get onHeroMuted => const Color(0xFFA9BACB);
+  Color get onHeroMuted => const Color(0xFFBFD0BD);
 
-  /// Brand mint, for highlights on [hero] and the add button.
-  Color get accent => AppColors.mint;
-  Color get onAccent => AppColors.ink;
+  /// Brand soft green, for highlights on [hero] and the add button.
+  Color get accent => AppColors.softGreen;
+  Color get onAccent => AppColors.forest;
 
   static const light = FinanceColors(
-    income: Color(0xFF087F58),
-    expense: Color(0xFFD13438),
-    warning: Color(0xFFB45309),
+    income: Color(0xFF2A7A48),
+    expense: Color(0xFFC5302F),
+    warning: Color(0xFFA84E08),
     caution: Color(0xFF946200),
-    hero: AppColors.ink,
+    hero: AppColors.forest,
   );
 
   static const dark = FinanceColors(
-    income: Color(0xFF4ADEAA),
+    income: Color(0xFF8FD694),
     expense: Color(0xFFFF8A85),
     warning: Color(0xFFFFB454),
     caution: Color(0xFFF2D06B),
-    hero: AppColors.inkRaised,
+    hero: AppColors.forestDeep,
   );
 
   @override
@@ -112,7 +114,7 @@ class Spacing {
   /// Fields, tiles and rows inside cards.
   static const double radiusSm = 16;
 
-  /// Ink panels and sheets.
+  /// Forest panels and sheets.
   static const double radiusLg = 32;
 }
 
@@ -120,68 +122,68 @@ class AppTheme {
   AppTheme._();
 
   static final ColorScheme _lightScheme =
-      ColorScheme.fromSeed(seedColor: AppColors.ink).copyWith(
-        primary: const Color(0xFF10233D),
+      ColorScheme.fromSeed(seedColor: AppColors.forest).copyWith(
+        primary: AppColors.forest,
         onPrimary: Colors.white,
-        primaryContainer: const Color(0xFFC5F5DF),
-        onPrimaryContainer: const Color(0xFF07281C),
-        secondary: const Color(0xFF087F58),
+        primaryContainer: const Color(0xFFDCEBD6),
+        onPrimaryContainer: const Color(0xFF12301F),
+        secondary: const Color(0xFF4F7358),
         onSecondary: Colors.white,
-        secondaryContainer: const Color(0xFFD3F3E5),
-        onSecondaryContainer: const Color(0xFF0A3325),
-        tertiary: const Color(0xFF4B4FC4),
+        secondaryContainer: const Color(0xFFD5E2D1),
+        onSecondaryContainer: const Color(0xFF1E3A28),
+        tertiary: const Color(0xFF3F6B7D),
         onTertiary: Colors.white,
-        tertiaryContainer: const Color(0xFFE4E4FF),
-        onTertiaryContainer: const Color(0xFF1D1F6B),
+        tertiaryContainer: const Color(0xFFD9E8EC),
+        onTertiaryContainer: const Color(0xFF143440),
         error: FinanceColors.light.expense,
         onError: Colors.white,
         surface: AppColors.lightSurface,
-        onSurface: const Color(0xFF0E1B2C),
-        onSurfaceVariant: const Color(0xFF546373),
+        onSurface: const Color(0xFF1C2A21),
+        onSurfaceVariant: const Color(0xFF56645A),
         surfaceContainerLowest: Colors.white,
-        surfaceContainerLow: const Color(0xFFF7F9FA),
-        surfaceContainer: const Color(0xFFEEF2F4),
-        surfaceContainerHigh: const Color(0xFFE6EBEF),
-        surfaceContainerHighest: const Color(0xFFDDE4E9),
-        outline: const Color(0xFF7D8B99),
-        outlineVariant: const Color(0xFFD3DBE1),
-        inverseSurface: AppColors.ink,
+        surfaceContainerLow: const Color(0xFFFBF6EB),
+        surfaceContainer: const Color(0xFFF4EDDF),
+        surfaceContainerHigh: const Color(0xFFEFE7D6),
+        surfaceContainerHighest: const Color(0xFFE7DECB),
+        outline: AppColors.sage,
+        outlineVariant: const Color(0xFFDCD5C2),
+        inverseSurface: AppColors.forest,
         onInverseSurface: Colors.white,
-        inversePrimary: AppColors.mint,
+        inversePrimary: AppColors.softGreen,
       );
 
   static final ColorScheme _darkScheme =
       ColorScheme.fromSeed(
-        seedColor: AppColors.ink,
+        seedColor: AppColors.forest,
         brightness: Brightness.dark,
       ).copyWith(
-        primary: AppColors.mint,
-        onPrimary: const Color(0xFF04231A),
-        primaryContainer: const Color(0xFF12503D),
-        onPrimaryContainer: const Color(0xFFB7F7DC),
-        secondary: const Color(0xFF4ADEAA),
-        onSecondary: const Color(0xFF04231A),
-        secondaryContainer: const Color(0xFF173F3B),
-        onSecondaryContainer: const Color(0xFFB7F7DC),
-        tertiary: const Color(0xFFA9ADFF),
-        onTertiary: const Color(0xFF14164F),
-        tertiaryContainer: const Color(0xFF2E3180),
-        onTertiaryContainer: const Color(0xFFE4E4FF),
+        primary: AppColors.softGreen,
+        onPrimary: const Color(0xFF11301F),
+        primaryContainer: const Color(0xFF2B5A41),
+        onPrimaryContainer: const Color(0xFFD3ECCE),
+        secondary: const Color(0xFFA9C4AC),
+        onSecondary: const Color(0xFF15301F),
+        secondaryContainer: const Color(0xFF30493A),
+        onSecondaryContainer: const Color(0xFFD5E5D3),
+        tertiary: const Color(0xFF9CC7D6),
+        onTertiary: const Color(0xFF0E303C),
+        tertiaryContainer: const Color(0xFF2B5160),
+        onTertiaryContainer: const Color(0xFFD9E8EC),
         error: FinanceColors.dark.expense,
         onError: const Color(0xFF3B0608),
         surface: AppColors.darkSurface,
-        onSurface: const Color(0xFFEAF1F7),
-        onSurfaceVariant: const Color(0xFF9DB0C3),
-        surfaceContainerLowest: const Color(0xFF0A1422),
-        surfaceContainerLow: const Color(0xFF0C1726),
-        surfaceContainer: const Color(0xFF15233A),
-        surfaceContainerHigh: const Color(0xFF1A2A43),
-        surfaceContainerHighest: const Color(0xFF233551),
-        outline: const Color(0xFF6E8197),
-        outlineVariant: const Color(0xFF2A3C57),
-        inverseSurface: const Color(0xFFEAF1F7),
-        onInverseSurface: AppColors.ink,
-        inversePrimary: const Color(0xFF087F58),
+        onSurface: const Color(0xFFF3EEE1),
+        onSurfaceVariant: const Color(0xFFA9B8AB),
+        surfaceContainerLowest: const Color(0xFF0D1811),
+        surfaceContainerLow: const Color(0xFF13211A),
+        surfaceContainer: const Color(0xFF1D3026),
+        surfaceContainerHigh: const Color(0xFF23382D),
+        surfaceContainerHighest: const Color(0xFF2E4639),
+        outline: const Color(0xFF7C917F),
+        outlineVariant: const Color(0xFF34493C),
+        inverseSurface: const Color(0xFFF3EEE1),
+        onInverseSurface: AppColors.forest,
+        inversePrimary: const Color(0xFF4F7358),
       );
 
   static ThemeData light() =>

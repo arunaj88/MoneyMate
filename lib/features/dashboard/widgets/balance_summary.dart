@@ -15,6 +15,7 @@ class BalanceSummary extends StatelessWidget {
     this.title = 'Total balance',
     this.savedMinor,
     this.onSavingsTap,
+    this.monthLabel,
   });
 
   /// Label above the balance (e.g. "Household balance").
@@ -28,6 +29,10 @@ class BalanceSummary extends StatelessWidget {
   /// Money held in savings goals, shown under the balance when not null.
   final int? savedMinor;
   final VoidCallback? onSavingsTap;
+
+  /// Dates the month figures cover, shown when not null (a budget month that
+  /// is not a calendar month).
+  final String? monthLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +75,16 @@ class BalanceSummary extends StatelessWidget {
           ),
         ],
         const SizedBox(height: Spacing.xl),
+        if (monthLabel != null) ...[
+          Text(
+            'Budget month: $monthLabel',
+            key: const Key('balanceMonthLabel'),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: finance.onHeroMuted,
+            ),
+          ),
+          const SizedBox(height: Spacing.sm),
+        ],
         if (monthIncomeMinor > 0) ...[
           _SpentOfIncomeBar(
             incomeMinor: monthIncomeMinor,
@@ -158,8 +173,8 @@ class _SavingsChip extends StatelessWidget {
   }
 }
 
-/// How much of the month's income is spent: gold for spent, mint for what is
-/// left.
+/// How much of the month's income is spent: gold for spent, soft green for
+/// what is left.
 class _SpentOfIncomeBar extends StatelessWidget {
   const _SpentOfIncomeBar({
     required this.incomeMinor,
